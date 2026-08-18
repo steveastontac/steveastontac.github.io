@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Ride Scout</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      background-color: #0d1117;
+      color: #f0f6fc;
+      overflow: hidden;
+    }
+
+    /* SETUP VIEW */
+    #setup-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: #0d1117;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    .setup-card {
+      width: 100%;
+      max-width: 380px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .brand-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 20px;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #8b949e;
+      margin-bottom: 6px;
+    }
+
+    .field-group input {
+      width: 100%;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 12px;
+      color: #f0f6fc;
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .field-group input:focus {
+      border-color: #58a6ff;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #238636, #2ea043);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+    }
+
+    /* SCOUT VIEW */
+    #scout-screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+
+    #pano {
+      width: 100%;
+      height: 100%;
+    }
+
+    .floating-controls {
+      position: absolute;
+      bottom: 24px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      gap: 10px;
+    }
+
+    .floating-controls .btn {
+      margin-top: 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+    }
+
+    .btn-back {
+      width: 50px;
+      flex-shrink: 0;
+      background: rgba(33, 38, 45, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid #ffffff;
+      border-bottom-color: transparent;
+      border-radius: 50%;
+      display: inline-block;
+      animation: rotation 1s linear infinite;
+    }
+
+    @keyframes rotation {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PAGE 1: SETUP -->
+  <div id="setup-screen">
+    <div class="setup-card">
+      <div class="brand-title">🏍️ Ride Scout</div>
+
+      <div class="field-group">
+        <label>Google Maps API Key</label>
+        <input type="password" id="apiKey" placeholder="AIzaSy..." autocomplete="off">
+      </div>
+
+      <div class="field-group">
+        <label>Latitude</label>
+        <input type="number" id="centerLat" value="12.9716" step="0.0001">
+      </div>
+
+      <div class="field-group">
+        <label>Longitude</label>
+        <input type="number" id="centerLng" value="77.5946" step="0.0001">
+      </div>
+
+      <div class="field-group">
+        <label>Search Radius (km)</label>
+        <input type="number" id="radiusKm" value="300" min="1" max="500">
+      </div>
+
+      <button onclick="useCurrentLocation(event)" class="btn btn-secondary">📍 Use My Location</button>
+      <button onclick="startScouting()" class="btn btn-primary">🚀 Start Scouting</button>
+    </div>
+  </div>
+
+  <!-- PAGE 2: FULLSCREEN SCOUT VIEW -->
+  <div id="scout-screen">
+    <div id="pano"></div>
+
+    <div class="floating-controls">
+      <button onclick="backToSetup()" class="btn btn-secondary btn-back" title="Settings">⚙️</button>
+      <button onclick="findRandomStreetView()" class="btn btn-primary" id="scout-btn">🎲 Scout Next Spot</button>
+      <button onclick="openInGoogleMaps()" class="btn btn-secondary">🗺️ Open in Maps</button>
+    </div>
+  </div>
+
+  <script>
+    let panorama;
+    let streetViewService;
+    let currentLatLng = null;
+    let apiLoaded = false;
+
+    // Load saved API Key from localStorage on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedKey = localStorage.getItem('ride_scout_api_key');
+      if (savedKey) {
+        document.getElementById('apiKey').value = savedKey;
+      }
+    });
+
+    function loadGoogleMapsScript(apiKey, callback) {
+      if (apiLoaded) {
+        callback();
+        return;
+      }
+
+      window.initMapCallback = function() {
+        streetViewService = new google.maps.StreetViewService();
+        apiLoaded = true;
+        callback();
+      };
+
+      const script = document.createElement('script');
+      script.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(apiKey) + '&callback=initMapCallback';
+      script.async = true;
+      script.defer = true;
+      script.onerror = function() {
+        alert('Failed to load Google Maps SDK. Please check your API key.');
+      };
+      document.head.appendChild(script);
+    }
+
+    function requestDeviceOrientation() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().catch(() => {});
+      }
+    }
+
+    function startScouting() {
+      const apiKey = document.getElementById('apiKey').value.trim();
+      
+      if (!apiKey) {
+        alert('Please enter a valid Google Maps API Key.');
+        return;
+      }
+
+      // Save key locally on device
+      localStorage.setItem('ride_scout_api_key', apiKey);
+
+      requestDeviceOrientation();
+
+      loadGoogleMapsScript(apiKey, function() {
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('scout-screen').style.display = 'block';
+
+        if (!panorama) {
+          panorama = new google.maps.StreetViewPanorama(document.getElementById('pano'), {
+            pov: { heading: 160, pitch: 0 },
+            zoom: 0,
+            disableDefaultUI: true,
+            showRoadLabels: true
+          });
+        }
+
+        findRandomStreetView();
+      });
+    }
+
+    function backToSetup() {
+      document.getElementById('scout-screen').style.display = 'none';
+      document.getElementById('setup-screen').style.display = 'flex';
+    }
+
+    function getRandomCoordinate(lat, lng, radiusInKm) {
+      const radiusInDeg = radiusInKm / 111.12;
+      const u = Math.random();
+      const v = Math.random();
+      const w = radiusInDeg * Math.sqrt(u);
+      const t = 2 * Math.PI * v;
+      const x = w * Math.cos(t);
+      const y = w * Math.sin(t);
+      const newLng = x / Math.cos(lat * (Math.PI / 180)) + lng;
+      const newLat = y + lat;
+      return { lat: newLat, lng: newLng };
+    }
+
+    function findRandomStreetView(attempts = 0) {
+      const btn = document.getElementById('scout-btn');
+      
+      if (attempts > 15) {
+        btn.innerHTML = '⚠️ Retry Scout';
+        return;
+      }
+
+      btn.innerHTML = '<span class="spinner"></span> Scouting...';
+
+      const centerLat = parseFloat(document.getElementById('centerLat').value);
+      const centerLng = parseFloat(document.getElementById('centerLng').value);
+      const radiusKm = parseFloat(document.getElementById('radiusKm').value);
+
+      const randomPoint = getRandomCoordinate(centerLat, centerLng, radiusKm);
+
+      streetViewService.getPanorama({
+        location: randomPoint,
+        radius: 3000, 
+        source: google.maps.StreetViewSource.OUTDOOR
+      }, function(data, status) {
+        if (status === google.maps.StreetViewStatus.OK) {
+          const location = data.location;
+          currentLatLng = location.latLng;
+          
+          panorama.setPano(location.pano);
+          panorama.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
+          panorama.setVisible(true);
+
+          btn.innerHTML = '🎲 Scout Next Spot';
+        } else {
+          findRandomStreetView(attempts + 1);
+        }
+      });
+    }
+
+    function useCurrentLocation(e) {
+      const latInput = document.getElementById('centerLat');
+      const lngInput = document.getElementById('centerLng');
+
+      if (!navigator.geolocation) {
+        alert("Geolocation is not supported by this browser.");
+        return;
+      }
+
+      const locBtn = e.target;
+      const originalText = locBtn.innerText;
+      locBtn.innerText = "📍 Getting location...";
+
+      navigator.geolocation.getCurrentPosition(
+        function(position) {
+          latInput.value = position.coords.latitude.toFixed(4);
+          lngInput.value = position.coords.longitude.toFixed(4);
+          locBtn.innerText = originalText;
+        },
+        function(error) {
+          locBtn.innerText = originalText;
+          switch(error.code) {
+            case error.PERMISSION_DENIED:
+              alert("Location permission denied.");
+              break;
+            case error.POSITION_UNAVAILABLE:
+              alert("Location unavailable. Make sure system GPS is enabled.");
+              break;
+            case error.TIMEOUT:
+              alert("Location request timed out.");
+              break;
+            default:
+              alert("Error getting location: " + error.message);
+              break;
+          }
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0
+        }
+      );
+    }
+
+    function openInGoogleMaps() {
+      if (!currentLatLng) return;
+      const url = 'https://www.google.com/maps?q=' + currentLatLng.lat() + ',' + currentLatLng.lng();
+      window.open(url, '_blank');
+    }
+  </script>
+</body>
+</html>
