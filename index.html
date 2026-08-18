@@ -6,7 +6,7 @@
   <title>Ride Scout</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     * {
       box-sizing: border-box;
@@ -34,7 +34,7 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 24px;
+      padding: 20px;
       overflow-y: auto;
     }
 
@@ -51,12 +51,8 @@
     .brand-title {
       font-size: 22px;
       font-weight: 800;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       text-align: center;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
     }
 
     .field-group {
@@ -72,19 +68,36 @@
       margin-bottom: 6px;
     }
 
-    .field-group input {
+    .field-group input, .field-group select {
       width: 100%;
       background: #0d1117;
       border: 1px solid #30363d;
       border-radius: 10px;
       padding: 12px;
       color: #f0f6fc;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       outline: none;
+      appearance: none;
+      -webkit-appearance: none;
     }
 
-    .field-group input:focus {
+    .select-wrapper {
+      position: relative;
+    }
+
+    .select-wrapper::after {
+      content: '▼';
+      font-size: 10px;
+      color: #8b949e;
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    .field-group input:focus, .field-group select:focus {
       border-color: #58a6ff;
     }
 
@@ -126,37 +139,77 @@
       height: 100%;
     }
 
-    .floating-controls {
+    /* Minimalist Location Overlay */
+    .location-badge {
       position: absolute;
-      bottom: 24px;
+      top: 16px;
       left: 16px;
       right: 16px;
       z-index: 20;
+      background: rgba(13, 17, 23, 0.75);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 8px 14px;
       display: flex;
-      gap: 10px;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
     }
 
-    .floating-controls .btn {
-      margin-top: 0;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-      backdrop-filter: blur(8px);
+    .location-text {
+      font-size: 11px;
+      font-weight: 600;
+      color: #e6edf3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: 0.2px;
     }
 
-    .btn-back {
-      width: 50px;
-      flex-shrink: 0;
+    /* Circular Glassy Controls */
+    .glass-controls {
+      position: absolute;
+      bottom: 28px;
+      right: 20px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .btn-glass {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: rgba(22, 27, 34, 0.7);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f0f6fc;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.37);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .btn-glass:active {
+      transform: scale(0.92);
       background: rgba(33, 38, 45, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.15);
     }
 
     .spinner {
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
       border: 2px solid #ffffff;
       border-bottom-color: transparent;
       border-radius: 50%;
       display: inline-block;
-      animation: rotation 1s linear infinite;
+      animation: rotation 0.8s linear infinite;
     }
 
     @keyframes rotation {
@@ -171,6 +224,18 @@
   <div id="setup-screen">
     <div class="setup-card">
       <div class="brand-title">🏍️ Ride Scout</div>
+
+      <div class="field-group">
+        <label>Scout Mode</label>
+        <div class="select-wrapper">
+          <select id="scoutModeSelect">
+            <option value="random">🎲 Random Paved Road</option>
+            <option value="attraction">🏛️ Tourist & Landmarks</option>
+            <option value="altitude">🏔️ High Pass (Top 5% Alt)</option>
+            <option value="offroad">🪵 Off-Road & Mud Tracks (ADV)</option>
+          </select>
+        </div>
+      </div>
 
       <div class="field-group">
         <label>Google Maps API Key</label>
@@ -199,22 +264,28 @@
 
   <!-- PAGE 2: FULLSCREEN SCOUT VIEW -->
   <div id="scout-screen">
+    <div class="location-badge">
+      <span style="font-size: 12px;">📍</span>
+      <div class="location-text" id="location-display">Locating...</div>
+    </div>
+
     <div id="pano"></div>
 
-    <div class="floating-controls">
-      <button onclick="backToSetup()" class="btn btn-secondary btn-back" title="Settings">⚙️</button>
-      <button onclick="findRandomStreetView()" class="btn btn-primary" id="scout-btn">🎲 Scout Next Spot</button>
-      <button onclick="openInGoogleMaps()" class="btn btn-secondary">🗺️ Open in Maps</button>
+    <div class="glass-controls">
+      <button onclick="backToSetup()" class="btn-glass" title="Settings / Setup">⚙️</button>
+      <button onclick="scoutNext()" class="btn-glass" id="scout-btn" title="Scout Next Spot">🎲</button>
+      <button onclick="openInGoogleMaps()" class="btn-glass" title="Open in Google Maps">🗺️</button>
     </div>
   </div>
 
   <script>
     let panorama;
     let streetViewService;
+    let elevationService;
+    let geocoder;
     let currentLatLng = null;
     let apiLoaded = false;
 
-    // Load saved API Key from localStorage on page load
     window.addEventListener('DOMContentLoaded', () => {
       const savedKey = localStorage.getItem('ride_scout_api_key');
       if (savedKey) {
@@ -230,16 +301,18 @@
 
       window.initMapCallback = function() {
         streetViewService = new google.maps.StreetViewService();
+        elevationService = new google.maps.ElevationService();
+        geocoder = new google.maps.Geocoder();
         apiLoaded = true;
         callback();
       };
 
       const script = document.createElement('script');
-      script.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(apiKey) + '&callback=initMapCallback';
+      script.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(apiKey) + '&v=weekly&libraries=places&callback=initMapCallback';
       script.async = true;
       script.defer = true;
       script.onerror = function() {
-        alert('Failed to load Google Maps SDK. Please check your API key.');
+        alert('Failed to load Google Maps SDK. Check your API Key.');
       };
       document.head.appendChild(script);
     }
@@ -252,15 +325,12 @@
 
     function startScouting() {
       const apiKey = document.getElementById('apiKey').value.trim();
-      
       if (!apiKey) {
         alert('Please enter a valid Google Maps API Key.');
         return;
       }
 
-      // Save key locally on device
       localStorage.setItem('ride_scout_api_key', apiKey);
-
       requestDeviceOrientation();
 
       loadGoogleMapsScript(apiKey, function() {
@@ -269,14 +339,14 @@
 
         if (!panorama) {
           panorama = new google.maps.StreetViewPanorama(document.getElementById('pano'), {
-            pov: { heading: 160, pitch: 0 },
+            pov: { heading: 180, pitch: 0 },
             zoom: 0,
             disableDefaultUI: true,
             showRoadLabels: true
           });
         }
 
-        findRandomStreetView();
+        scoutNext();
       });
     }
 
@@ -298,15 +368,51 @@
       return { lat: newLat, lng: newLng };
     }
 
-    function findRandomStreetView(attempts = 0) {
-      const btn = document.getElementById('scout-btn');
-      
-      if (attempts > 15) {
-        btn.innerHTML = '⚠️ Retry Scout';
+    function scoutNext() {
+      const mode = document.getElementById('scoutModeSelect').value;
+      if (mode === 'attraction') {
+        scoutDynamicAttraction();
+      } else if (mode === 'altitude') {
+        scoutHighAltitude();
+      } else if (mode === 'offroad') {
+        scoutOffRoadTrack();
+      } else {
+        scoutRandomRoad();
+      }
+    }
+
+    function updateAddressLabel(latLng, fallbackName = null) {
+      const displayEl = document.getElementById('location-display');
+      if (fallbackName) {
+        displayEl.innerText = fallbackName;
         return;
       }
 
-      btn.innerHTML = '<span class="spinner"></span> Scouting...';
+      if (!geocoder) {
+        displayEl.innerText = `${latLng.lat().toFixed(4)}, ${latLng.lng().toFixed(4)}`;
+        return;
+      }
+
+      geocoder.geocode({ location: latLng }, (results, status) => {
+        if (status === 'OK' && results && results[0]) {
+          displayEl.innerText = results[0].formatted_address;
+        } else {
+          displayEl.innerText = `${latLng.lat().toFixed(4)}, ${latLng.lng().toFixed(4)}`;
+        }
+      });
+    }
+
+    // MODE 1: RANDOM ROAD SCOUT
+    function scoutRandomRoad(attempts = 0) {
+      const btn = document.getElementById('scout-btn');
+      if (attempts > 15) {
+        btn.innerHTML = '⚠️';
+        document.getElementById('location-display').innerText = "No road found. Tap scout again.";
+        return;
+      }
+
+      btn.innerHTML = '<span class="spinner"></span>';
+      document.getElementById('location-display').innerText = "Scouting location...";
 
       const centerLat = parseFloat(document.getElementById('centerLat').value);
       const centerLng = parseFloat(document.getElementById('centerLng').value);
@@ -316,22 +422,220 @@
 
       streetViewService.getPanorama({
         location: randomPoint,
-        radius: 3000, 
+        radius: 3000,
         source: google.maps.StreetViewSource.OUTDOOR
       }, function(data, status) {
         if (status === google.maps.StreetViewStatus.OK) {
-          const location = data.location;
-          currentLatLng = location.latLng;
-          
-          panorama.setPano(location.pano);
+          currentLatLng = data.location.latLng;
+          panorama.setPano(data.location.pano);
           panorama.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
           panorama.setVisible(true);
 
-          btn.innerHTML = '🎲 Scout Next Spot';
+          btn.innerHTML = '🎲';
+          updateAddressLabel(currentLatLng, data.location.description);
         } else {
-          findRandomStreetView(attempts + 1);
+          scoutRandomRoad(attempts + 1);
         }
       });
+    }
+
+    // MODE 2: ATTRACTION SCOUT (Modern Places API)
+    async function scoutDynamicAttraction(attempts = 0) {
+      const btn = document.getElementById('scout-btn');
+      if (attempts > 12) {
+        btn.innerHTML = '⚠️';
+        document.getElementById('location-display').innerText = "No attraction found in this sector. Try again!";
+        return;
+      }
+
+      btn.innerHTML = '<span class="spinner"></span>';
+      document.getElementById('location-display').innerText = "Finding attraction...";
+
+      const centerLat = parseFloat(document.getElementById('centerLat').value);
+      const centerLng = parseFloat(document.getElementById('centerLng').value);
+      const radiusKm = parseFloat(document.getElementById('radiusKm').value);
+
+      const randomPoint = getRandomCoordinate(centerLat, centerLng, radiusKm);
+      const searchLocation = new google.maps.LatLng(randomPoint.lat, randomPoint.lng);
+
+      try {
+        const { Place } = await google.maps.importLibrary("places");
+
+        const request = {
+          textQuery: 'tourist attraction OR viewpoint OR park OR natural landmark',
+          locationBias: { radius: 25000, center: searchLocation },
+          fields: ['displayName', 'formattedAddress', 'location'],
+          maxResultCount: 8
+        };
+
+        const { places } = await Place.searchByText(request);
+
+        if (places && places.length > 0) {
+          const place = places[Math.floor(Math.random() * places.length)];
+
+          streetViewService.getPanorama({
+            location: place.location,
+            radius: 2500,
+            source: google.maps.StreetViewSource.OUTDOOR
+          }, (data, svStatus) => {
+            if (svStatus === google.maps.StreetViewStatus.OK) {
+              currentLatLng = data.location.latLng;
+              panorama.setPano(data.location.pano);
+              panorama.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
+              panorama.setVisible(true);
+
+              btn.innerHTML = '🎲';
+              const name = place.displayName || "Attraction";
+              const addr = place.formattedAddress ? ` — ${place.formattedAddress}` : "";
+              updateAddressLabel(currentLatLng, `${name}${addr}`);
+            } else {
+              scoutDynamicAttraction(attempts + 1);
+            }
+          });
+        } else {
+          scoutDynamicAttraction(attempts + 1);
+        }
+      } catch (err) {
+        btn.innerHTML = '⚠️';
+        console.error("Places API error:", err);
+        document.getElementById('location-display').innerText = "Places API Error. Check Google Cloud Console permissions.";
+      }
+    }
+
+    // MODE 3: HIGH ALTITUDE SCOUT (Elevation API + Top 5% Peak Filter)
+    async function scoutHighAltitude(attempts = 0) {
+      const btn = document.getElementById('scout-btn');
+      if (attempts > 10) {
+        btn.innerHTML = '⚠️';
+        document.getElementById('location-display').innerText = "No high pass found. Tap scout again.";
+        return;
+      }
+
+      btn.innerHTML = '<span class="spinner"></span>';
+      document.getElementById('location-display').innerText = "Analyzing terrain & peak elevations...";
+
+      if (!elevationService) {
+        elevationService = new google.maps.ElevationService();
+      }
+
+      const centerLat = parseFloat(document.getElementById('centerLat').value);
+      const centerLng = parseFloat(document.getElementById('centerLng').value);
+      const radiusKm = parseFloat(document.getElementById('radiusKm').value);
+
+      const candidates = [];
+      for (let i = 0; i < 25; i++) {
+        const pt = getRandomCoordinate(centerLat, centerLng, radiusKm);
+        candidates.push(new google.maps.LatLng(pt.lat, pt.lng));
+      }
+
+      try {
+        const response = await elevationService.getElevationForLocations({ locations: candidates });
+        if (!response.results || response.results.length === 0) {
+          scoutHighAltitude(attempts + 1);
+          return;
+        }
+
+        const sorted = response.results.sort((a, b) => b.elevation - a.elevation);
+        const top5Count = Math.max(1, Math.floor(sorted.length * 0.05));
+        const peakAltitudePool = sorted.slice(0, top5Count);
+
+        const target = peakAltitudePool[Math.floor(Math.random() * peakAltitudePool.length)];
+        const altMeters = Math.round(target.elevation);
+
+        streetViewService.getPanorama({
+          location: target.location,
+          radius: 8000,
+          source: google.maps.StreetViewSource.OUTDOOR
+        }, (data, svStatus) => {
+          if (svStatus === google.maps.StreetViewStatus.OK) {
+            currentLatLng = data.location.latLng;
+            panorama.setPano(data.location.pano);
+            panorama.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
+            panorama.setVisible(true);
+
+            btn.innerHTML = '🎲';
+            const roadDesc = data.location.description ? ` — ${data.location.description}` : '';
+            updateAddressLabel(currentLatLng, `🏔️ ${altMeters}m alt${roadDesc}`);
+          } else {
+            scoutHighAltitude(attempts + 1);
+          }
+        });
+
+      } catch (err) {
+        btn.innerHTML = '⚠️';
+        console.error("Elevation API error:", err);
+        document.getElementById('location-display').innerText = "Elevation API Error. Check Google Cloud Console permissions.";
+      }
+    }
+
+    // MODE 4: OFF-ROAD & MUD TRACK SCOUT (ADV Mode)
+    async function scoutOffRoadTrack(attempts = 0) {
+      const btn = document.getElementById('scout-btn');
+      if (attempts > 12) {
+        btn.innerHTML = '⚠️';
+        document.getElementById('location-display').innerText = "No off-road track found in this sector. Try again!";
+        return;
+      }
+
+      btn.innerHTML = '<span class="spinner"></span>';
+      document.getElementById('location-display').innerText = "Scouting unpaved tracks & trails...";
+
+      const centerLat = parseFloat(document.getElementById('centerLat').value);
+      const centerLng = parseFloat(document.getElementById('centerLng').value);
+      const radiusKm = parseFloat(document.getElementById('radiusKm').value);
+
+      const randomPoint = getRandomCoordinate(centerLat, centerLng, radiusKm);
+      const searchLocation = new google.maps.LatLng(randomPoint.lat, randomPoint.lng);
+
+      try {
+        const { Place } = await google.maps.importLibrary("places");
+
+        const queries = [
+          'unpaved road OR dirt road',
+          'off road track OR forest trail',
+          'trailhead OR jeep track',
+          'mud road OR rural track'
+        ];
+        const selectedQuery = queries[Math.floor(Math.random() * queries.length)];
+
+        const request = {
+          textQuery: selectedQuery,
+          locationBias: { radius: 35000, center: searchLocation },
+          fields: ['displayName', 'formattedAddress', 'location'],
+          maxResultCount: 8
+        };
+
+        const { places } = await Place.searchByText(request);
+
+        if (places && places.length > 0) {
+          const place = places[Math.floor(Math.random() * places.length)];
+
+          streetViewService.getPanorama({
+            location: place.location,
+            radius: 5000,
+            source: google.maps.StreetViewSource.OUTDOOR
+          }, (data, svStatus) => {
+            if (svStatus === google.maps.StreetViewStatus.OK) {
+              currentLatLng = data.location.latLng;
+              panorama.setPano(data.location.pano);
+              panorama.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
+              panorama.setVisible(true);
+
+              btn.innerHTML = '🎲';
+              const name = place.displayName || "Off-Road Track";
+              updateAddressLabel(currentLatLng, `🪵 ${name}`);
+            } else {
+              scoutOffRoadTrack(attempts + 1);
+            }
+          });
+        } else {
+          scoutOffRoadTrack(attempts + 1);
+        }
+      } catch (err) {
+        btn.innerHTML = '⚠️';
+        console.error("Places API error:", err);
+        document.getElementById('location-display').innerText = "Places API Error. Check Google Cloud Console permissions.";
+      }
     }
 
     function useCurrentLocation(e) {
@@ -339,7 +643,7 @@
       const lngInput = document.getElementById('centerLng');
 
       if (!navigator.geolocation) {
-        alert("Geolocation is not supported by this browser.");
+        alert("Geolocation is not supported.");
         return;
       }
 
@@ -355,26 +659,9 @@
         },
         function(error) {
           locBtn.innerText = originalText;
-          switch(error.code) {
-            case error.PERMISSION_DENIED:
-              alert("Location permission denied.");
-              break;
-            case error.POSITION_UNAVAILABLE:
-              alert("Location unavailable. Make sure system GPS is enabled.");
-              break;
-            case error.TIMEOUT:
-              alert("Location request timed out.");
-              break;
-            default:
-              alert("Error getting location: " + error.message);
-              break;
-          }
+          alert("Error getting location: " + error.message);
         },
-        {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0
-        }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     }
 
