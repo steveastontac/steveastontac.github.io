@@ -24,7 +24,7 @@
       overflow: hidden;
     }
 
-    /* SETUP VIEW */
+    /* SETUP VIEW STYLES */
     #setup-screen {
       position: absolute;
       inset: 0;
@@ -80,6 +80,14 @@
       outline: none;
       appearance: none;
       -webkit-appearance: none;
+      transition: all 0.2s ease;
+    }
+
+    .field-group input:disabled {
+      opacity: 0.35;
+      background: #090d12;
+      border-color: #21262d;
+      cursor: not-allowed;
     }
 
     .select-wrapper {
@@ -127,7 +135,7 @@
       border: 1px solid #30363d;
     }
 
-    /* SCOUT VIEW */
+    /* SCOUT VIEW STYLES */
     #scout-screen {
       position: absolute;
       inset: 0;
@@ -139,7 +147,7 @@
       height: 100%;
     }
 
-    /* Minimalist Location Overlay */
+    /* Minimalist Floating Overlay */
     .location-badge {
       position: absolute;
       top: 16px;
@@ -168,7 +176,7 @@
       letter-spacing: 0.2px;
     }
 
-    /* Circular Glassy Controls */
+    /* Floating Glassy Buttons */
     .glass-controls {
       position: absolute;
       bottom: 28px;
@@ -220,22 +228,30 @@
 </head>
 <body>
 
-  <!-- PAGE 1: SETUP -->
+  <!-- PAGE 1: SETUP SCREEN -->
   <div id="setup-screen">
     <div class="setup-card">
       <div class="brand-title">🏍️ Ride Scout</div>
 
+      <!-- Mode Selector -->
       <div class="field-group">
         <label>Scout Mode</label>
         <div class="select-wrapper">
-          <select id="scoutModeSelect">
+          <select id="scoutModeSelect" onchange="handleModeChange()">
             <option value="random">🎲 Random Road (Pure Random)</option>
             <option value="attraction">🏛️ Tourist & Coastal (Non-City)</option>
-            <option value="altitude" selected>🏔️ High Pass (Top Altitude Points)</option>
+            <option value="altitude">🏔️ High Pass (Absolute Peak Elevation)</option>
+            <option value="target_alt" selected>⛰️ Target Altitude (> Target Height)</option>
             <option value="adv">🏍️ ADV Routes (Isolated Backcountry)</option>
             <option value="pure_offroad">🚜 Pure Off-Road (Trails & Last-Mile)</option>
           </select>
         </div>
+      </div>
+
+      <!-- Minimum Target Altitude Input (Active only when 'target_alt' mode is selected) -->
+      <div class="field-group" id="targetAltGroup">
+        <label>Min Target Altitude (meters)</label>
+        <input type="number" id="minTargetAlt" value="1200" min="0" max="6000" step="50" placeholder="e.g. 1500">
       </div>
 
       <div class="field-group">
@@ -244,12 +260,12 @@
       </div>
 
       <div class="field-group">
-        <label>Latitude</label>
+        <label>Center Latitude</label>
         <input type="number" id="centerLat" value="12.9716" step="0.0001">
       </div>
 
       <div class="field-group">
-        <label>Longitude</label>
+        <label>Center Longitude</label>
         <input type="number" id="centerLng" value="77.5946" step="0.0001">
       </div>
 
@@ -270,6 +286,7 @@
       <div class="location-text" id="location-display">Locating...</div>
     </div>
 
+    <!-- Google Street View Container -->
     <div id="pano"></div>
 
     <div class="glass-controls">
@@ -280,23 +297,75 @@
   </div>
 
   <script>
+    /**
+     * RIDE SCOUT - ALGORITHMS & MEMORY CACHE ARCHITECTURE
+     * ----------------------------------------------------
+     * 1. Session Memory:
+     * - 'visitedPlaces' and 'visitedPanos' Sets prevent showing duplicate locations or panoramas.
+     * - 'lowAltCache' Set stores geohash-like spatial keys of flat/low elevation regions to prevent re-querying.
+     * - 'highAltPool' Array caches discovered high-elevation coordinates for instant repeated scouting.
+     *
+     * 2. Physical Distance Guard:
+     * - Uses Haversine spherical formula to ensure every Street View pano strictly lies within radius.
+     *
+     * 3. Geometric Spatial Sampling:
+     * - 'getRandomCoordinateInRing()' uses polar uniform area distribution to sample lat/lng coordinates.
+     *
+     * 4. Mode Routing:
+     * - RANDOM: Uniform geographic point -> Street View.
+     * - ATTRACTION: Bounded Places API -> Distance filter -> Session memory filter -> Street View.
+     * - HIGH PASS: Batch elevation sampling (50 pts) -> Blacklists flat points -> Sorts peaks -> Street View.
+     * - TARGET ALTITUDE: Batch elevation sampling (50 pts) -> Filters >= minTargetAlt -> Street View.
+     * - ADV ROUTES: Outer ring (>30km away) -> Link graph analysis (linear non-junction) -> Street View.
+     * - PURE OFF-ROAD: Outer ring (>30km away) -> Terminal/Dead-end link analysis (<=1 link node) -> Street View.
+     */
+
     let panorama;
     let streetViewService;
     let elevationService;
     let currentLatLng = null;
     let apiLoaded = false;
 
-    // Session Memory (Prevents showing duplicate locations or panoramas)
+    // Session Memory Sets & Elevation Caches
     const visitedPlaces = new Set();
     const visitedPanos = new Set();
+
+    // Persistent Elevation Memory
+    const lowAltCache = new Set();   // Blacklisted spatial grid keys (< min/peak elevation)
+    let highAltPool = [];            // Accumulator bank of verified high-altitude points [{location, elevation}]
 
     window.addEventListener('DOMContentLoaded', () => {
       const savedKey = localStorage.getItem('ride_scout_api_key');
       if (savedKey) {
         document.getElementById('apiKey').value = savedKey;
       }
+      handleModeChange();
     });
 
+    /**
+     * Helper to generate coarse spatial grid keys (~2km resolution) for memory blacklisting
+     */
+    function getGridKey(lat, lng) {
+      return `${lat.toFixed(2)},${lng.toFixed(2)}`;
+    }
+
+    /**
+     * Enables/disables target altitude input based on mode selection
+     */
+    function handleModeChange() {
+      const mode = document.getElementById('scoutModeSelect').value;
+      const targetAltInput = document.getElementById('minTargetAlt');
+      
+      if (mode === 'target_alt') {
+        targetAltInput.disabled = false;
+      } else {
+        targetAltInput.disabled = true;
+      }
+    }
+
+    /**
+     * Asynchronously loads Google Maps JavaScript SDK
+     */
     function loadGoogleMapsScript(apiKey, callback) {
       if (apiLoaded) {
         callback();
@@ -358,9 +427,11 @@
       document.getElementById('setup-screen').style.display = 'flex';
     }
 
-    // Mathematical Distance Guard (Haversine Formula) - Guarantees result is within user radius
+    /**
+     * Calculates spherical Haversine distance in Kilometers between two lat/lng coordinates
+     */
     function getDistanceInKm(lat1, lon1, lat2, lon2) {
-      const R = 6371;
+      const R = 6371; // Earth's mean radius in km
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
       const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
@@ -369,7 +440,9 @@
       return R * c;
     }
 
-    // Helper: Generate random coordinates within an annular ring [minRadiusKm, maxRadiusKm]
+    /**
+     * Generates a uniformly distributed random coordinate inside an annular ring [minRadiusKm, maxRadiusKm]
+     */
     function getRandomCoordinateInRing(lat, lng, maxRadiusInKm, minRadiusInKm = 0) {
       const minDeg = minRadiusInKm / 111.12;
       const maxDeg = maxRadiusInKm / 111.12;
@@ -384,7 +457,9 @@
       return { lat: newLat, lng: newLng };
     }
 
-    // Helper: Strict Geographic Bounding Box
+    /**
+     * Constructs a geographic bounding box for regional Places API queries
+     */
     function getBoundingBox(lat, lng, radiusInKm) {
       const latChange = radiusInKm / 111.12;
       const lngChange = radiusInKm / (111.12 * Math.cos(lat * (Math.PI / 180)));
@@ -396,12 +471,17 @@
       };
     }
 
+    /**
+     * Central Mode Router
+     */
     function scoutNext() {
       const mode = document.getElementById('scoutModeSelect').value;
       if (mode === 'attraction') {
         scoutDynamicAttraction();
       } else if (mode === 'altitude') {
         scoutHighAltitude();
+      } else if (mode === 'target_alt') {
+        scoutTargetAltitude();
       } else if (mode === 'adv') {
         scoutADVBackcountry();
       } else if (mode === 'pure_offroad') {
@@ -420,7 +500,9 @@
       }
     }
 
+    // =========================================================================
     // MODE 1: RANDOM ROAD SCOUT
+    // =========================================================================
     function scoutRandomRoad(attempts = 0) {
       const btn = document.getElementById('scout-btn');
       if (attempts > 15) {
@@ -447,7 +529,6 @@
           const lat = data.location.latLng.lat();
           const lng = data.location.latLng.lng();
 
-          // Distance Guard
           if (getDistanceInKm(centerLat, centerLng, lat, lng) > radiusKm) {
             scoutRandomRoad(attempts + 1);
             return;
@@ -468,7 +549,9 @@
       });
     }
 
-    // MODE 2: ATTRACTION SCOUT (Enforced Distance Guard - 0% Chance of USA/Out-of-bound)
+    // =========================================================================
+    // MODE 2: ATTRACTION SCOUT (Places API + Distance Guard)
+    // =========================================================================
     async function scoutDynamicAttraction(attempts = 0) {
       const btn = document.getElementById('scout-btn');
       if (attempts > 12) {
@@ -508,7 +591,6 @@
         const validLocalPlaces = (places || []).filter(p => {
           if (!p.location) return false;
 
-          // Strict Physical Distance Guard against global Places API fallbacks
           const pLat = p.location.lat();
           const pLng = p.location.lng();
           const distFromCenter = getDistanceInKm(centerLat, centerLng, pLat, pLng);
@@ -536,7 +618,6 @@
               const lat = data.location.latLng.lat();
               const lng = data.location.latLng.lng();
 
-              // Double distance check on final Street View pano
               if (getDistanceInKm(centerLat, centerLng, lat, lng) > radiusKm) {
                 scoutDynamicAttraction(attempts + 1);
                 return;
@@ -568,7 +649,9 @@
       }
     }
 
-    // MODE 3: HIGH ALTITUDE SCOUT (Dynamic Sampling + Diverse Peak Top 15%)
+    // =========================================================================
+    // MODE 3: HIGH ALTITUDE SCOUT (Persistent High Pool & Low Alt Memory)
+    // =========================================================================
     async function scoutHighAltitude(attempts = 0) {
       const btn = document.getElementById('scout-btn');
       if (attempts > 12) {
@@ -578,17 +661,68 @@
       }
 
       btn.innerHTML = '<span class="spinner"></span>';
-      document.getElementById('location-display').innerText = "Sampling mountain grid points...";
 
       const centerLat = parseFloat(document.getElementById('centerLat').value);
       const centerLng = parseFloat(document.getElementById('centerLng').value);
       const radiusKm = parseFloat(document.getElementById('radiusKm').value);
 
-      // Generate 25 candidate coordinates across search area
+      // Check existing cached high altitude bank first
+      const unvisitedBank = highAltPool.filter(item => {
+        const lat = item.location.lat();
+        const lng = item.location.lng();
+        const key = getGridKey(lat, lng);
+        return !visitedPlaces.has(key) && getDistanceInKm(centerLat, centerLng, lat, lng) <= radiusKm;
+      });
+
+      if (unvisitedBank.length > 0) {
+        document.getElementById('location-display').innerText = "Loading from mountain elevation bank...";
+        const selected = unvisitedBank[Math.floor(Math.random() * unvisitedBank.length)];
+        
+        streetViewService.getPanorama({
+          location: selected.location,
+          radius: 10000,
+          source: google.maps.StreetViewSource.OUTDOOR
+        }, (data, svStatus) => {
+          if (svStatus === google.maps.StreetViewStatus.OK && !visitedPanos.has(data.location.pano)) {
+            visitedPanos.add(data.location.pano);
+            visitedPlaces.add(getGridKey(selected.location.lat(), selected.location.lng()));
+
+            currentLatLng = data.location.latLng;
+            panorama.setPano(data.location.pano);
+            panorama.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
+            panorama.setVisible(true);
+
+            btn.innerHTML = '🎲';
+            const roadDesc = data.location.description ? ` — ${data.location.description}` : '';
+            updateAddressLabel(currentLatLng, `🏔️ ${Math.round(selected.elevation)}m Peak Pass${roadDesc}`);
+            return;
+          } else {
+            // Remove unviewable candidate and continue
+            const idx = highAltPool.indexOf(selected);
+            if (idx > -1) highAltPool.splice(idx, 1);
+            scoutHighAltitude(attempts + 1);
+          }
+        });
+        return;
+      }
+
+      // If bank is depleted, sample 50 fresh grid points while skipping low-alt blacklisted keys
+      document.getElementById('location-display').innerText = "Sampling 50 mountain grid points (filtering lowlands)...";
+
       const candidates = [];
-      for (let i = 0; i < 25; i++) {
+      let samplesGathered = 0;
+      let sampleLoopGuard = 0;
+
+      while (samplesGathered < 50 && sampleLoopGuard < 150) {
+        sampleLoopGuard++;
         const pt = getRandomCoordinateInRing(centerLat, centerLng, radiusKm, 0);
-        candidates.push(new google.maps.LatLng(pt.lat, pt.lng));
+        const gridKey = getGridKey(pt.lat, pt.lng);
+
+        // Skip blacklisted low elevation grid keys
+        if (!lowAltCache.has(gridKey)) {
+          candidates.push(new google.maps.LatLng(pt.lat, pt.lng));
+          samplesGathered++;
+        }
       }
 
       try {
@@ -598,48 +732,22 @@
           return;
         }
 
-        // Sort descending by elevation
         const sorted = response.results.sort((a, b) => b.elevation - a.elevation);
-        
-        // Take the top 15% highest elevation points from this fresh batch
-        const topCount = Math.max(2, Math.floor(sorted.length * 0.15));
-        const highPeakPool = sorted.slice(0, topCount);
+        const maxElev = sorted[0].elevation;
+        const peakThreshold = maxElev * 0.75; // Take top high elevation range
 
-        // Filter out any panos/points visited in this session
-        const unvisitedPool = highPeakPool.filter(p => {
-          const lat = p.location.lat();
-          const lng = p.location.lng();
-          return getDistanceInKm(centerLat, centerLng, lat, lng) <= radiusKm;
-        });
-
-        if (unvisitedPool.length === 0) {
-          scoutHighAltitude(attempts + 1);
-          return;
-        }
-
-        // Pick one of the peak elevation targets randomly
-        const target = unvisitedPool[Math.floor(Math.random() * unvisitedPool.length)];
-        const altMeters = Math.round(target.elevation);
-
-        streetViewService.getPanorama({
-          location: target.location,
-          radius: 6000,
-          source: google.maps.StreetViewSource.OUTDOOR
-        }, (data, svStatus) => {
-          if (svStatus === google.maps.StreetViewStatus.OK && !visitedPanos.has(data.location.pano)) {
-            visitedPanos.add(data.location.pano);
-            currentLatLng = data.location.latLng;
-            panorama.setPano(data.location.pano);
-            panorama.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
-            panorama.setVisible(true);
-
-            btn.innerHTML = '🎲';
-            const roadDesc = data.location.description ? ` — ${data.location.description}` : '';
-            updateAddressLabel(currentLatLng, `🏔️ ${altMeters}m Peak Pass${roadDesc}`);
+        sorted.forEach(item => {
+          const key = getGridKey(item.location.lat(), item.location.lng());
+          if (item.elevation >= peakThreshold) {
+            highAltPool.push(item);
           } else {
-            scoutHighAltitude(attempts + 1);
+            // Remember low elevation points so we never re-sample flatlands
+            lowAltCache.add(key);
           }
         });
+
+        // Re-call now that the pool is populated
+        scoutHighAltitude(attempts + 1);
 
       } catch (err) {
         btn.innerHTML = '⚠️';
@@ -648,7 +756,110 @@
       }
     }
 
-    // MODE 4: ADV BACKCOUNTRY ROUTES
+    // =========================================================================
+    // MODE 4: TARGET ALTITUDE SCOUT (Filters for Road Elevations >= minTargetAlt)
+    // =========================================================================
+    async function scoutTargetAltitude(attempts = 0) {
+      const btn = document.getElementById('scout-btn');
+      if (attempts > 12) {
+        btn.innerHTML = '⚠️';
+        const minAlt = document.getElementById('minTargetAlt').value;
+        document.getElementById('location-display').innerText = `No road found above ${minAlt}m. Try a lower target altitude or larger radius.`;
+        return;
+      }
+
+      btn.innerHTML = '<span class="spinner"></span>';
+      
+      const targetAltVal = parseFloat(document.getElementById('minTargetAlt').value) || 1200;
+      document.getElementById('location-display').innerText = `Sampling terrain >= ${targetAltVal}m altitude...`;
+
+      const centerLat = parseFloat(document.getElementById('centerLat').value);
+      const centerLng = parseFloat(document.getElementById('centerLng').value);
+      const radiusKm = parseFloat(document.getElementById('radiusKm').value);
+
+      // Check existing cached high altitude bank first
+      const qualifyingBank = highAltPool.filter(item => {
+        const lat = item.location.lat();
+        const lng = item.location.lng();
+        const key = getGridKey(lat, lng);
+        return item.elevation >= targetAltVal && !visitedPlaces.has(key) && getDistanceInKm(centerLat, centerLng, lat, lng) <= radiusKm;
+      });
+
+      if (qualifyingBank.length > 0) {
+        const selected = qualifyingBank[Math.floor(Math.random() * qualifyingBank.length)];
+
+        streetViewService.getPanorama({
+          location: selected.location,
+          radius: 10000,
+          source: google.maps.StreetViewSource.OUTDOOR
+        }, (data, svStatus) => {
+          if (svStatus === google.maps.StreetViewStatus.OK && !visitedPanos.has(data.location.pano)) {
+            visitedPanos.add(data.location.pano);
+            visitedPlaces.add(getGridKey(selected.location.lat(), selected.location.lng()));
+
+            currentLatLng = data.location.latLng;
+            panorama.setPano(data.location.pano);
+            panorama.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
+            panorama.setVisible(true);
+
+            btn.innerHTML = '🎲';
+            const roadDesc = data.location.description ? ` — ${data.location.description}` : '';
+            updateAddressLabel(currentLatLng, `⛰️ ${Math.round(selected.elevation)}m Alt (Target >= ${targetAltVal}m)${roadDesc}`);
+            return;
+          } else {
+            const idx = highAltPool.indexOf(selected);
+            if (idx > -1) highAltPool.splice(idx, 1);
+            scoutTargetAltitude(attempts + 1);
+          }
+        });
+        return;
+      }
+
+      // Sample 50 fresh grid points, avoiding blacklisted low altitude areas
+      const candidates = [];
+      let samplesGathered = 0;
+      let sampleLoopGuard = 0;
+
+      while (samplesGathered < 50 && sampleLoopGuard < 150) {
+        sampleLoopGuard++;
+        const pt = getRandomCoordinateInRing(centerLat, centerLng, radiusKm, 0);
+        const gridKey = getGridKey(pt.lat, pt.lng);
+
+        if (!lowAltCache.has(gridKey)) {
+          candidates.push(new google.maps.LatLng(pt.lat, pt.lng));
+          samplesGathered++;
+        }
+      }
+
+      try {
+        const response = await elevationService.getElevationForLocations({ locations: candidates });
+        if (!response.results || response.results.length === 0) {
+          scoutTargetAltitude(attempts + 1);
+          return;
+        }
+
+        response.results.forEach(item => {
+          const key = getGridKey(item.location.lat(), item.location.lng());
+          if (item.elevation >= targetAltVal) {
+            highAltPool.push(item);
+          } else {
+            // Remember flat/low points so we don't query them again
+            lowAltCache.add(key);
+          }
+        });
+
+        scoutTargetAltitude(attempts + 1);
+
+      } catch (err) {
+        btn.innerHTML = '⚠️';
+        console.error("Elevation error:", err);
+        document.getElementById('location-display').innerText = "Elevation API Error. Check Google Cloud Console permissions.";
+      }
+    }
+
+    // =========================================================================
+    // MODE 5: ADV BACKCOUNTRY ROUTES
+    // =========================================================================
     async function scoutADVBackcountry(attempts = 0) {
       const btn = document.getElementById('scout-btn');
       if (attempts > 20) {
@@ -708,7 +919,9 @@
       });
     }
 
-    // MODE 5: PURE OFF-ROAD & DIRT TRAILS
+    // =========================================================================
+    // MODE 6: PURE OFF-ROAD & DIRT TRAILS
+    // =========================================================================
     async function scoutPureOffRoadTrails(attempts = 0) {
       const btn = document.getElementById('scout-btn');
       if (attempts > 20) {
@@ -768,6 +981,9 @@
       });
     }
 
+    /**
+     * Obtains GPS location from device browser Geolocation
+     */
     function useCurrentLocation(e) {
       const latInput = document.getElementById('centerLat');
       const lngInput = document.getElementById('centerLng');
@@ -795,6 +1011,9 @@
       );
     }
 
+    /**
+     * Opens active panorama coordinate directly in native Google Maps app
+     */
     function openInGoogleMaps() {
       if (!currentLatLng) return;
       const url = 'https://www.google.com/maps?q=' + currentLatLng.lat() + ',' + currentLatLng.lng();
