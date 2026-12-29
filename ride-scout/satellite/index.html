@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#142b26">
+<title>Ride Scout Satellite · Terra India</title>
+<meta name="description" content="Discover random roads in your chosen radius. Preview satellite imagery, open Street View and explore a spot in 3D without an API key.">
+<link rel="stylesheet" href="/tools/base.css"><link rel="stylesheet" href="scout.css">
+</head><body>
+<header class="top"><div class="shell">
+  <a href="/" class="wordmark"><svg viewBox="0 0 24 24" class="icon mark" aria-hidden="true"><path d="M2.5 20 12 3.5 21.5 20Z"/></svg>Terra India</a>
+  <a href="/tools/" class="catalogLink"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Other tools</a>
+</div></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+<symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 5h3c5 0 7 14 12 14h3m-3-3 3 3-3 3M3 19h3c2 0 3-1 4-3m4-8c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></symbol>
+<symbol id="pinIcon" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M4 6h5m4 0h7M4 18h10m4 0h2M4 12h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
+<symbol id="outside" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L9 15m1-10H4v15h15v-6"/></symbol>
+</defs></svg>
+<main class="shell">
+  <div class="title flex"><div><h1>Ride Scout <span>Satellite</span></h1></div>
+    <button class="action" id="edit" aria-controls="area" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#settings"/></svg><span id="areaLabel">Bengaluru · 50 km</span></button>
+  </div>
+  <div class="layout">
+    <section class="viewer" aria-label="Spot preview">
+      <div class="mapFrame" id="frame">
+        <canvas id="map" tabindex="0" aria-label="Interactive map. Drag to pan, pinch or scroll to zoom. Use the arrow keys or plus and minus."></canvas>
+        <div id="layers" class="inline">
+          <div class="segment"><button id="sat" aria-pressed="true">Satellite</button><button id="street" aria-pressed="false">Map</button></div>
+          <button id="overlay" aria-pressed="true" title="Show or hide mapped roads"><i></i>Roads</button>
+        </div>
+        <div class="zoom">
+          <button title="Zoom in" aria-label="Zoom in" id="plus">+</button>
+          <button title="Zoom out" aria-label="Zoom out" id="minus">−</button>
+          <button title="Re-centre" aria-label="Re-centre map" id="center"><svg class="icon" aria-hidden="true"><use href="#target"/></svg></button>
+        </div>
+        <span class="north"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21 12 2l8 19-8-5Z" fill="#fafdee"/></svg>N</span>
+        <span id="scale" hidden></span>
+        <div id="mapNote" role="status" hidden></div>
+      </div>
+      <div class="credits">
+        <span id="satCredit"><a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data <span id="vintage">2024</span>) · <a id="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></span>
+        <span id="dataCredit"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span>
+      </div>
+    </section>
+    <aside class="panel">
+      <section id="scout">
+        <div class="flex"><div class="eyebrow" id="spotNo">Finding a spot</div>
+          <button class="plain" id="back" disabled><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m9 6-6 6 6 6M3 12h11a6 6 0 0 1 6 6"/></svg>Previous</button>
+        </div>
+        <div class="where" aria-live="polite"><h2 id="spotTitle">Looking for roads…</h2>
+          <p class="muted" id="relative">Within 50 km of Bengaluru</p></div>
+        <button class="plain" id="copy" title="Copy coordinates" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V4h12v1"/></svg><span id="coords">Coordinates</span></button>
+        <div class="pair primaryRow">
+          <button class="action primary" id="next"><svg class="icon" aria-hidden="true"><use href="#shuffle"/></svg><span id="nextLabel">Next spot</span></button>
+          <button class="action" id="auto" aria-pressed="false" title="Automatically show a new satellite spot every 20 seconds"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path id="autoIcon" d="M6 4 20 12 6 20Z"/></svg><span id="autoLabel">Auto</span></button>
+        </div>
+        <p id="notice" role="status" hidden></p>
+        <div class="destinations" id="links" hidden>
+          <a id="pano" class="action" target="_blank" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.5"/><path d="M8 15v-5a4 2 0 0 1 8 0v5l-2 1v5h-4v-5ZM5 17c-6 2-3 5 2 5m12-5c6 2 3 5-2 5"/></svg>Open Street View<svg class="icon ext" aria-hidden="true"><use href="#outside"/></svg></a>
+          <div class="pair"><a id="satellite" class="action" target="_blank" rel="noopener noreferrer">Google satellite<svg class="icon ext" aria-hidden="true"><use href="#outside"/></svg></a>
+            <a id="pin" class="action" target="_blank" rel="noopener noreferrer">Maps pin<svg class="icon ext" aria-hidden="true"><use href="#outside"/></svg></a></div>
+          <a id="terra" class="plain" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 7-14 5 9 3-5 4 10Z"/></svg>View terrain in 3D</a>
+        </div>
+        <div class="options"><div class="segment" role="group" aria-label="How to pick a spot">
+          <button id="onRoad" aria-pressed="true">On roads</button><button id="any" aria-pressed="false">Anywhere</button></div>
+          <p class="fine" id="modeHint">Picks a mapped road. Access and Street View coverage can vary.</p>
+        </div>
+      </section>
+      <section id="area" hidden>
+        <div class="flex"><h2>Search area</h2><button class="plain" id="cancel">Cancel</button></div>
+        <p class="fine">Tap the map to set a centre or search below.</p>
+        <form id="search" class="inline"><input type="search" id="query" autocomplete="off" aria-label="Place or coordinates" placeholder="Place or latitude, longitude" maxlength="100" required><button class="action" aria-label="Search" title="Search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg></button></form>
+        <div id="hits" hidden></div>
+        <div class="pair">
+          <select id="preset" aria-label="Choose a region"><option disabled value="" selected>Choose a region</option></select>
+          <button class="action" id="locate"><svg class="icon" aria-hidden="true"><use href="#target"/></svg>My location</button>
+        </div>
+        <p class="fine" id="areaStatus" role="status"></p>
+        <div class="origin"><svg class="icon" aria-hidden="true"><use href="#pinIcon"/></svg><span><b id="originLabel"></b><span id="originCoords"></span></span></div>
+        <div class="flex"><label for="radius">Radius</label><span class="inline"><input type="number" min="1" max="500" id="radius" required value="50" inputmode="numeric">km</span></div>
+        <input id="range" aria-label="Radius in kilometres" type="range" min="1" max="500" step="1" value="50">
+        <button id="apply" class="action primary"><svg class="icon" aria-hidden="true"><use href="#shuffle"/></svg>Find a spot</button>
+      </section>
+    </aside>
+  </div>
+  <p class="foot">Satellite imagery shows the landscape at about 10 m per pixel. For a closer look, use Google satellite. Street View opens the closest available panorama and may miss the exact pin.</p>
+</main>
+<script src="geo.js"></script><script src="roads.js"></script><script src="map.js"></script><script src="scout.js"></script>
+</body></html>
