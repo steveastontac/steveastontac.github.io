@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#142b26">
 <title>Ride Scout Satellite · Terra India</title>
 <meta name="description" content="Discover random roads in your chosen radius. Preview satellite imagery, open Street View and explore a spot in 3D without an API key.">
-<link rel="stylesheet" href="/tools/base.css"><link rel="stylesheet" href="scout.css"><link rel="stylesheet" href="immersive.css">
+<link rel="stylesheet" href="/tools/base.css"><link rel="stylesheet" href="scout.css"><link rel="stylesheet" href="immersive.css?v=3">
 </head><body>
 <header class="top"><div class="shell">
   <a href="/" class="wordmark"><svg viewBox="0 0 24 24" class="icon mark" aria-hidden="true"><path d="M2.5 20 12 3.5 21.5 20Z"/></svg>Terra India</a>
@@ -29,6 +29,9 @@
 <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
 <symbol id="saverIcon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-6-13v6l5-3z"/></symbol>
 <symbol id="streetIcon" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M9 19V9q3-2 6 0v10m-3 0v-4M6 15c-6 2-4 6 6 6s12-4 6-6"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v5l-4 2v-7Z"/></symbol>
+<symbol id="about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7h.01M11 11h1v6h1"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
 </defs></svg>
 <main class="shell">
   <div class="title flex"><div><h1>Ride Scout <span>Satellite</span></h1></div>
@@ -47,9 +50,13 @@
         <canvas id="map" tabindex="0" aria-label="Interactive map. Drag to pan, pinch or scroll to zoom. Use the arrow keys or plus and minus."></canvas>
         <div id="layers" class="floatUI">
           <div class="segment"><button id="sat" aria-pressed="true" title="2D satellite view">Satellite</button><button id="street" aria-pressed="false">Map</button><button id="orbitMode" aria-pressed="false" title="3D terrain" aria-label="3D terrain"><svg class="icon" aria-hidden="true"><use href="#mountain"/></svg>3D</button></div>
+          <div class="segment" id="surface" role="group" aria-label="3D surface" hidden>
+            <button id="photo3d" aria-pressed="true" title="Satellite imagery">Photo</button>
+            <button id="osm3d" aria-pressed="false" title="OpenStreetMap at full opacity">OSM</button>
+            <button id="relief3d" aria-pressed="false" title="Elevation colours">Relief</button>
+          </div>
           <div class="effects">
             <button id="overlay" aria-pressed="true" title="Show or hide mapped roads"><i></i><span id="roadText">Roads</span></button>
-            <button id="texture" hidden aria-pressed="true" title="Show elevation colours"><svg class="icon" aria-hidden="true"><use href="#layerIcon"/></svg><span id="textureLabel">Photo</span></button>
             <button id="spin" hidden aria-pressed="true" title="Pause rotation"><svg class="icon" aria-hidden="true"><use id="spinIcon" href="#pause"/></svg></button>
           </div>
         </div>
@@ -57,6 +64,11 @@
           <button id="hideUI" title="Hide controls · tap the view to restore" aria-label="Hide controls"><svg class="icon" aria-hidden="true"><use href="#hide"/></svg></button>
           <button id="full" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg class="icon" aria-hidden="true"><use id="fullIcon" href="#expand"/></svg></button>
         </div>
+        <div id="extras" class="floatUI">
+          <button id="filterFull" aria-label="Road filters" title="Road filters" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#tune"/></svg></button>
+          <button id="creditToggle" aria-label="Map credits" aria-controls="credits" aria-expanded="false" title="Map credits"><svg class="icon" aria-hidden="true"><use href="#about"/></svg></button>
+        </div>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" id="osmTop" hidden>© OpenStreetMap</a>
         <div id="dock" class="floatUI">
           <div id="dockInfo"></div>
           <div class="transport">
@@ -64,6 +76,7 @@
             <button id="autoFull" aria-label="Play auto" title="Play auto" aria-pressed="false"><svg class="icon" aria-hidden="true"><use id="transportIcon" href="#play"/></svg><span id="timeLeft">Auto</span></button>
             <button id="nextFull" aria-label="Next spot" title="Next spot"><svg class="icon" aria-hidden="true"><use href="#nextIcon"/></svg></button>
             <label class="timing" title="Seconds per spot"><input id="fullSeconds" aria-label="Seconds per spot" type="number" min="5" max="600" step="1" inputmode="numeric" value="20" required>s</label>
+            <a id="pinFull" aria-label="Open pin in Google Maps" target="_blank" rel="noopener noreferrer" title="Open pin in Google Maps"><svg class="icon" aria-hidden="true"><use href="#pinIcon"/></svg></a>
             <a id="panoFull" aria-label="Open Street View" target="_blank" rel="noopener noreferrer" title="Open Street View"><svg class="icon" aria-hidden="true"><use href="#streetIcon"/></svg></a>
           </div>
         </div>
@@ -78,11 +91,45 @@
         <span id="scale" hidden></span>
         <div id="mapNote" role="status" hidden></div>
       </div>
-      <div class="credits">
+      <div class="credits" id="credits">
         <span id="terrainCredit" hidden>Terrain · <a target="_blank" rel="noopener" href="https://registry.opendata.aws/terrain-tiles/">Mapzen / AWS</a></span>
         <span id="satCredit"><a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data <span id="vintage">2024</span>) · <a id="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></span>
         <span id="dataCredit"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span>
       </div>
+      <dialog id="finder" aria-labelledby="finderTitle">
+        <form id="findForm">
+          <div class="flex"><h2 id="finderTitle">Road filters</h2><button type="button" id="cancelFilters" class="plain" aria-label="Close road filters"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></div>
+          <p class="fine" id="filterArea"></p>
+          <div class="filterBody">
+            <fieldset>
+              <legend>Road shape</legend>
+              <div class="choice">
+                <label><input type="radio" name="shape" value="any" checked><span>Any</span></label>
+                <label><input type="radio" name="shape" value="winding"><span>Winding</span></label>
+                <label><input type="radio" name="shape" value="hairpin"><span>Hairpins</span></label>
+              </div>
+              <p class="fine" id="shapeHint"></p>
+            </fieldset>
+            <div class="limits">
+              <label for="minimum">Min. elevation <span>(m)</span><input type="number" inputmode="numeric" min="0" max="8800" step="1" placeholder="Any" id="minimum"></label>
+              <label for="fromCentre">Min. distance <span>(km)</span><input type="number" inputmode="decimal" min="0" step="0.1" placeholder="0" id="fromCentre"></label>
+            </div>
+            <p class="fine">Elevation is estimated at the pin. Distance is measured in a straight line from your search centre.</p>
+            <label class="typeLabel" for="surfacePick">Surface &amp; tracks</label>
+            <select id="surfacePick">
+              <option value="roads">Roads only</option>
+              <option value="all">Roads and tracks</option>
+              <option value="rough">Unpaved roads and tracks</option>
+              <option value="unpaved">Tagged unpaved only</option>
+            </select>
+            <p class="fine" id="surfaceHint"></p>
+            <label class="tick"><span>Few junctions<small>Up to two mapped junctions within 350 m. Avoids dense road networks.</small></span><input type="checkbox" id="quiet"></label>
+            <label class="tick"><span>Avoid highways<small>Skip primary and trunk roads. Motorways are always excluded.</small></span><input type="checkbox" id="skipHighways"></label>
+            <p class="fine caution">Access tags can be incomplete. Check restrictions and road conditions before riding.</p>
+          </div>
+          <div class="filterActions"><button type="button" id="resetFilters" class="plain">Reset</button><button class="action primary" id="applyFilters"><svg class="icon" aria-hidden="true"><use href="#shuffle"/></svg>Find a road</button></div>
+        </form>
+      </dialog>
     </section>
     <aside class="panel">
       <section id="scout">
@@ -91,6 +138,7 @@
         </div>
         <div class="where" aria-live="polite"><h2 id="spotTitle">Looking for roads…</h2>
           <p class="muted" id="relative">Within 50 km of Bengaluru</p></div>
+        <p class="evidence" id="evidence" hidden></p>
         <button class="plain" id="copy" title="Copy coordinates" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V4h12v1"/></svg><span id="coords">Coordinates</span></button>
         <div class="pair primaryRow">
           <button class="action primary" id="next"><svg class="icon" aria-hidden="true"><use href="#shuffle"/></svg><span id="nextLabel">Next spot</span></button>
@@ -100,6 +148,8 @@
           <label class="timing" for="seconds"><svg class="icon" aria-hidden="true"><use href="#clock"/></svg><input id="seconds" aria-label="Seconds per spot" title="5 to 600 seconds" required type="number" value="20" min="5" max="600" step="1" inputmode="numeric"> s per spot</label>
           <button id="saver" class="plain" title="Start a full-screen slideshow. Tap to show controls."><svg class="icon" aria-hidden="true"><use href="#saverIcon"/></svg>Screensaver</button>
         </div>
+        <button id="filters" class="action" aria-haspopup="dialog" aria-label="Road filters"><svg class="icon" aria-hidden="true"><use href="#tune"/></svg><span>Road filters</span><small id="filterCount">Any road</small></button>
+        <p id="filterSummary" class="fine" hidden></p>
         <p id="notice" role="status" hidden></p>
         <div class="destinations" id="links" hidden>
           <a id="pano" class="action" target="_blank" rel="noopener noreferrer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.5"/><path d="M8 15v-5a4 2 0 0 1 8 0v5l-2 1v5h-4v-5ZM5 17c-6 2-3 5 2 5m12-5c6 2 3 5-2 5"/></svg>Open Street View<svg class="icon ext" aria-hidden="true"><use href="#outside"/></svg></a>
@@ -129,10 +179,10 @@
       </section>
     </aside>
   </div>
-  <p class="foot" id="tourHint">In 3D, drag to rotate, pinch to zoom or pan with two fingers. Screensaver loads new map data at each stop until you pause it. Tap anywhere to bring back controls.</p>
+  <p class="foot" id="tourHint">In 3D, choose Photo, OSM or Relief. Drag to rotate, pinch to zoom or pan with two fingers. Screensaver loads new map data at each stop until you pause it. Tap anywhere to bring back controls.</p>
   <p class="foot">Satellite imagery shows the landscape at about 10 m per pixel. For a closer look, use Google satellite. Street View opens the closest available panorama and may miss the exact pin.</p>
   <p class="foot" data-visit-count></p>
 </main>
-<script src="geo.js"></script><script src="roads.js"></script><script src="/terrain-engine.js"></script><script src="/terrain-data.js"></script><script src="/terrain-cpu.js"></script>
-<script src="map.js?v=2"></script><script src="terrain.js"></script><script src="player.js"></script><script src="scout.js?v=2"></script>
+<script src="geo.js"></script><script src="roads.js?v=3"></script><script src="/terrain-engine.js"></script><script src="/terrain-data.js"></script><script src="/terrain-cpu.js"></script>
+<script src="finder.js"></script><script src="map.js?v=3"></script><script src="surfaces.js"></script><script src="terrain.js?v=3"></script><script src="player.js?v=3"></script><script src="scout.js?v=3"></script>
 <script src="/visits.js" data-page="satellite"></script></body></html>

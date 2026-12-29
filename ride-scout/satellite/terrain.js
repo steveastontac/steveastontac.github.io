@@ -2,7 +2,7 @@
    selected road share a pixel extent, including at the antimeridian. */
 const ScoutTerrain=(()=>{
   'use strict';
-  const {clamp,delta,world}=ScoutGeo,T=TerrainEngine;
+  const {clamp,delta}=ScoutGeo,T=TerrainEngine;
   function extent(p){
     const w=5,dy=w/222.39,dx=dy/Math.cos(p.lat*Math.PI/180);
     return {target:p,w,north:p.lat+dy,south:p.lat-dy,west:p.lon-dx,east:p.lon+dx};
@@ -23,6 +23,17 @@ const ScoutTerrain=(()=>{
       const p=mesh[i],a=i%N?mesh[i-1]:p,b=(i+1)%N?mesh[i+1]:p,c=mesh[i-N]||p,d=mesh[i+N]||p;
       p.dx=(b.h-a.h)/(step*(a===p||b===p?1:2));p.dy=(d.h-c.h)/(step*(c===p||d===p?1:2));
     }
+    // Smooth normals across a one-cell neighbourhood, preserving every
+    // original height, road anchor and summit.
+    const derivatives=new Float32Array(mesh.length*2);
+    for(let i=0;i<mesh.length;i++){
+      derivatives[i*2]=mesh[i].dx;derivatives[i*2+1]=mesh[i].dy;
+    }
+    for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
+      const k=j*N+i,p=mesh[k],n=k*2;
+      p.dx=(2*derivatives[n]+derivatives[n-2*N]+derivatives[n+2*N])*.25;
+      p.dy=(2*derivatives[n+1]+derivatives[n-1]+derivatives[n+3])*.25;
+    }
     const lines=[],points=r.target.road?.pts||[];
     const uv=q=>({u:delta(q.x-nw[0]/size)*size/(se[0]-nw[0]),v:(q.y*size-nw[1])/(se[1]-nw[1])});
     for(let i=1;i<points.length&&lines.length<4000;i++){
@@ -39,8 +50,10 @@ const ScoutTerrain=(()=>{
   if(typeof document==='undefined')return {build,extent};
   const layer=$('stage'),base=$('land'),c=$('relief'),tc=c.getContext('2d'),pin=$('anchor');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let gpu=null,tested=false,active=false,spot=null,model=null,photo=null,run=0,loading=false;
-  let spinning=!reduced.matches,texture=true,roads=true,az=-.6,pitch=.71,zoom=1,pan={x:0,y:0};
+  let gpu=null,tested=false,active=false,spot=null,model=null,run=0,loading=false;
+  let style='photo',surfaces={},layerTicket=0,loadingLayer=false;
+  const surface=()=>surfaces[style]||null;
+  let spinning=!reduced.matches,roads=true,az=-.6,pitch=.71,zoom=1,pan={x:0,y:0};
   let last=0,req=0,gesture=null,interact=()=>{},W=0,H=0;
   const fingers=new Map(),light=[-.6,-.5,.88];
   const note=text=>{$('terrainNote').textContent=text;$('terrainNote').hidden=!text};
@@ -50,16 +63,15 @@ const ScoutTerrain=(()=>{
     $('spin').title=spinning?'Pause rotation':'Start rotation';
     $('spin').setAttribute('aria-label',$('spin').title);
     $('spinIcon').setAttribute('href',spinning?'#pause':'#orbit');
-    $('texture').setAttribute('aria-pressed',String(texture));
-    $('texture').title=texture?'Show elevation colours':'Show satellite imagery';
-    $('texture').setAttribute('aria-label',$('texture').title);
-    $('textureLabel').textContent=texture?'Photo':'Relief';
+    for(const name of ['photo','osm','relief'])$(name+'3d').setAttribute('aria-pressed',String(style===name));
   }
   function credits(){
     if(!active)return;
-    $('satCredit').hidden=!(texture&&photo&&model);
+    const photo=style==='photo'&&surface();
+    $('satCredit').hidden=!photo;
     $('terrainCredit').hidden=false;
-    if(texture&&photo&&model){
+    $('osmTop').hidden=style!=='osm';
+    if(photo){
       const modern=photo.year==='2024';
       $('vintage').textContent=modern?'2024':'2016 & 2017';
       $('license').textContent=modern?'CC BY-NC-SA 4.0':'CC BY 4.0';
@@ -78,7 +90,7 @@ const ScoutTerrain=(()=>{
     if(gpu){
       try{
         if(gpu.mesh!==mesh){gpu.setTerrain(mesh,N,r);gpu.setVectors('road',route)}
-        gpu.setColors(texture&&photo?'photo':'relief',color,texture?photo:null);
+        gpu.setColors(surface()||'relief',color,surface());
       }catch{gpu=null;base.hidden=true}
     }
     credits();paint();
@@ -104,16 +116,17 @@ const ScoutTerrain=(()=>{
     const projection=(p,w,h,b)=>T.project(p,w,h,cam,az,pitch,r,exag,b);
     if(gpu){
       try{
-        gpu.draw({W,H,d:Math.min(devicePixelRatio||1,1.65,Math.sqrt(1900000/(W*H))),az,pitch,frame:cam,
-          exag,opacity:1,satellite:texture,light},visible);
+        gpu.draw({W,H,d:ScoutSurfaces.resolution(true,spinning,W,H,devicePixelRatio||1),az,pitch,frame:cam,
+          exag,opacity:1,satellite:!!surface(),light},visible);
       }catch{gpu=null;base.hidden=true}
     }
     if(!gpu){
-      const d=Math.min(devicePixelRatio||1,Math.sqrt(225000/(W*H)));
+      const d=ScoutSurfaces.resolution(false,spinning,W,H,devicePixelRatio||1);
       const w=Math.max(1,Math.round(W*d)),h=Math.max(1,Math.round(H*d));
       if(c.width!==w||c.height!==h){c.width=w;c.height=h}
       tc.setTransform(w/W,0,0,h/H,0,0);
-      drawTerrainCPU(W,H,visible,{terrain:c,tc,mesh,N,mode:texture?'satellite':'elevation',satellite:photo,
+      drawTerrainCPU(W,H,visible,{terrain:c,tc,mesh,N,mode:surface()?(style==='photo'?'satellite':'osm'):'elevation',
+        satellite:surfaces.photo,osmRaster:surfaces.osm,
         exag,sunTime:0,sunVector:()=>light,blendValue:()=>1,projection,color,css:rgb=>'rgb('+rgb.join(',')+')'});
     }
     const anchor=projection(point,W,H);
@@ -121,92 +134,89 @@ const ScoutTerrain=(()=>{
     $('northArrow').style.transform='rotate('+az+'rad)';
     if(spinning)paint();
   }
-  async function imagery(region,live){
-    try{return await TerrainData.photo(region,live,'2024',2.8)}
-    catch{
-      if(!live())return null;
-      try{return await TerrainData.photo(region,live,'2016',2.8)}catch{return null}
+  function cancelLayer(){
+    layerTicket++;loadingLayer=false;
+  }
+  function layerMessage(){
+    const missing=style!=='relief'&&!surface(),partial=surface()?.partial;
+    $('retry3d').hidden=!(missing||partial);
+    note(missing?(style==='osm'?'OSM unavailable. Showing relief.':'Satellite imagery unavailable. Showing relief.'):
+      partial?'Gaps show elevation colours.':'');
+  }
+  async function changeStyle(name,retry=false){
+    if(!active)return;
+    style=name;buttons();cancelLayer();credits();
+    $('retry3d').hidden=true;
+    if(loading||!model){
+      if(!loading&&spot)$('retry3d').hidden=false;
+      return;
     }
+    updateSurface();
+    if(style==='relief'||(surface()&&!retry)){layerMessage();return}
+    const stamp=layerTicket,id=run,live=()=>active&&run===id&&stamp===layerTicket;
+    loadingLayer=true;note(style==='osm'?'Loading OpenStreetMap…':'Adding satellite imagery…');
+    try{
+      const tex=await ScoutSurfaces.texture(name,model.r,live);
+      if(live()&&tex){surfaces[name]=tex;updateSurface()}
+    }catch{/* A missing map leaves the elevation surface visible. */}
+    finally{if(live()){loadingLayer=false;layerMessage()}}
   }
   async function load(p){
+    cancelLayer();
     const id=++run,live=()=>active&&id===run;
-    // During a slideshow keep the last scene rotating until both parts
-    // of the new scene are available. Never expose an old pin as the new one.
     const hold=!!model&&$('viewer').classList.contains('clean');
-    if(!hold){model=photo=null;layer.classList.remove('ready')}
+    if(!hold){model=null;surfaces={};layer.classList.remove('ready')}
     layer.classList.toggle('pending',hold);
     spot=p;loading=true;last=0;useGPU();
     $('heightLabel').textContent='';credits();
     note('Building 3D terrain…');$('retry3d').hidden=true;
     const region=extent(p);
-    const images=texture?imagery(region,()=>live()&&texture):null;
     const z=clamp(Math.round(Math.log2(1.45*40075*Math.cos(p.lat*Math.PI/180)/region.w)),6,13);
     try{
       let tiles;
       try{tiles=await TerrainData.elevationMosaic(region,z,live)}
       catch{if(!live())return;tiles=await TerrainData.elevationMosaic(region,z-1,live)}
       if(!live())return;
-      const nextModel=build(region,tiles,gpu?129:65);
-      const nextPhoto=hold&&images?await images:null;
+      // 241² vertices plus edge walls fit within WebGL 1's index budget.
+      const nextModel=build(region,tiles,gpu?241:113);
+      const requested=style,stamp=layerTicket;
+      let raster=null;
+      if(hold&&requested!=='relief'){
+        try{raster=await ScoutSurfaces.texture(requested,region,()=>live()&&stamp===layerTicket)}catch{}
+      }
       if(!live())return;
-      photo=nextPhoto;model=nextModel;
+      surfaces={};if(raster)surfaces[requested]=raster;
+      model=nextModel;loading=false;
       layer.classList.remove('pending');layer.classList.add('ready');
       $('heightLabel').textContent=Math.round(model.point.h).toLocaleString()+' m · 5 km view';
-      updateSurface();note('');
+      if(hold&&stamp===layerTicket){updateSurface();layerMessage()}
+      else changeStyle(style);
     }catch{
       if(live()){
-        model=photo=null;layer.classList.remove('pending','ready');credits();
+        model=null;surfaces={};layer.classList.remove('pending','ready');credits();
         loading=false;note('Terrain unavailable here. Try another spot or switch to Satellite.');
         $('retry3d').hidden=false;
       }
-      return;
     }
-    if(!live())return;
-    loading=false;
-    if(texture)await loadPhoto(images);
-  }
-  async function loadPhoto(pending=null){
-    if(!active||!model||loading||(!pending&&photo))return;
-    const id=run,live=()=>active&&run===id&&texture;
-    loading=true;note('Adding satellite imagery…');$('retry3d').hidden=true;
-    try{
-      const result=await (pending||imagery(model.r,live));
-      if(!live())return;
-      if(!result)throw Error('No photo available');
-      photo=result;
-      note(photo.partial?'Gaps show elevation colours.':'');
-      updateSurface();
-    }catch{
-      if(live()){
-        note('No satellite imagery here. Showing elevation colours.');
-        $('retry3d').hidden=false;
-      }
-    }finally{if(id===run)loading=false}
   }
   function spin(on){spinning=on;last=0;buttons();paint()}
   $('spin').onclick=()=>spin(!spinning);
-  $('texture').onclick=()=>{
-    texture=!texture;buttons();
-    if(!model||model.r.target!==spot)return;
-    if(!texture){run++;loading=false;$('retry3d').hidden=true;note('')}
-    updateSurface();
-    if(texture&&!photo)loadPhoto();
-  };
-  $('retry3d').onclick=()=>model?loadPhoto():load(spot);
+  for(const name of ['photo','osm','relief'])$(name+'3d').onclick=()=>changeStyle(name);
+  $('retry3d').onclick=()=>model?changeStyle(style,true):load(spot);
   function enter(p,showRoad,stop){
     active=true;interact=stop;roads=showRoad;layer.hidden=false;buttons();
     W=c.clientWidth;H=c.clientHeight;
     if(!p){
-      run++;spot=model=photo=null;loading=false;layer.classList.remove('ready','pending');note('Finding a spot…');
+      run++;cancelLayer();spot=model=null;surfaces={};loading=false;layer.classList.remove('ready','pending');note('Finding a spot…');
       $('heightLabel').textContent='';$('retry3d').hidden=true;credits();return;
     }
-    if(p===spot&&loading){credits();return}
+    if(p===spot&&(loading||loadingLayer)){credits();return}
     if(p!==spot||!model||model.r.target!==p){pan={x:0,y:0};load(p)}
-    else{updateSurface();if(texture&&!photo&&!loading)loadPhoto()}
+    else changeStyle(style);
   }
   function leave(){
     if(!active)return;
-    active=false;run++;loading=false;last=0;layer.hidden=true;fingers.clear();gesture=null;
+    active=false;run++;cancelLayer();loading=false;last=0;layer.hidden=true;fingers.clear();gesture=null;
     cancelAnimationFrame(req);req=0;$('northArrow').style.transform='';
   }
   function scaleBy(factor,from={x:0,y:0},to=from){
@@ -255,6 +265,6 @@ const ScoutTerrain=(()=>{
   base.addEventListener('webglcontextrestored',()=>{
     tested=false;c.width=1;useGPU();updateSurface();
   });
-  return {enter,leave,scaleBy,reset,spin,busy:()=>active&&loading,showRoad:on=>{roads=on;paint()}};
+  return {enter,leave,scaleBy,reset,spin,busy:()=>active&&(loading||loadingLayer),showRoad:on=>{roads=on;paint()}};
 })();
 if(typeof module!=='undefined')module.exports=ScoutTerrain;

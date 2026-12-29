@@ -58,10 +58,11 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .viewer.immersive{position:fixed;inset:0;z-index:1000;width:100%;height:100%;height:100dvh;display:flex;flex-direction:column;gap:0;background:#0c1814;box-sizing:border-box}
 body.presenting{overflow:hidden;overscroll-behavior:none}
 .immersive .mapFrame{--gap:16px;--left:calc(var(--gap) + env(safe-area-inset-left));--right:calc(var(--gap) + env(safe-area-inset-right));--top:calc(var(--gap) + env(safe-area-inset-top));--low:14px;border:none;border-radius:0;min-height:0;height:auto;flex:1}
-.immersive .credits{display:flex;gap:0 6px;align-items:center;justify-content:center;background:#0c1814;font-size:10px;color:#b8c9c2;line-height:1.3;text-align:center;padding:4px max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
-.immersive #dock{display:flex;flex-direction:column;align-items:center;gap:7px;bottom:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 16px)}
-#dockInfo{font-size:13px;font-weight:550;text-align:center;padding:6px 12px;border-radius:10px;max-width:80vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.immersive #dock{bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:7px;left:50%;transform:translateX(-50%);max-width:calc(100% - 16px)}
+#dockInfo{font-size:13px;font-weight:550;text-align:center;padding:6px 12px;border-radius:10px;max-width:min(590px,90vw);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.36}
 #dockInfo:empty{display:none}
+#dockInfo small{display:block;white-space:nowrap;color:var(--tint);font-size:12px;line-height:1.45;font-weight:500;text-overflow:ellipsis;overflow:hidden}
+#dockInfo.alert{white-space:normal;font-size:12px;line-height:1.4;max-width:min(440px,84vw);width:max-content}
 .transport{padding:5px;gap:3px;border-radius:17px;max-width:100%}
 .transport button,.transport a{width:46px;height:45px;border:0;background:transparent;border-radius:11px;padding:0}
 .transport [aria-disabled=true]{pointer-events:none;opacity:.5}
@@ -87,7 +88,9 @@ body.presenting{overflow:hidden;overscroll-behavior:none}
  .intervalBar .timing .icon{display:none}
 }
 @media(max-width:760px){
- .immersive .mapFrame{--low:119px}
+ .immersive .mapFrame{--low:calc(119px + env(safe-area-inset-bottom))}
+ .immersive .mapFrame:has(#dockInfo small){--low:calc(139px + env(safe-area-inset-bottom))}
+ .immersive .mapFrame:has(#dockInfo.alert){--low:calc(162px + env(safe-area-inset-bottom))}
  .immersive .north,.immersive #scale,.immersive #heightLabel{bottom:var(--low)}
  .immersive .zoom button{min-width:42px;min-height:43px}
  .viewer:not(.immersive) .north{display:none}
@@ -111,9 +114,9 @@ body.presenting{overflow:hidden;overscroll-behavior:none}
  .effects{gap:4px}
 }
 @media(max-height:490px) and (orientation:landscape){
- .immersive .mapFrame{--low:10px;--gap:9px}
- .immersive #dock{bottom:7px;gap:4px}
- .immersive #dockInfo{display:none}
+ .immersive .mapFrame,.immersive .mapFrame:has(#dockInfo small),.immersive .mapFrame:has(#dockInfo.alert){--low:10px;--gap:9px}
+ .immersive #dock{bottom:calc(7px + env(safe-area-inset-bottom));gap:4px}
+ .immersive #dockInfo:not(.alert){display:none}
  .immersive #heightLabel,.immersive #scale{display:none}
  .immersive .zoom button{min-height:34px}
 }
@@ -129,3 +132,74 @@ body.presenting{overflow:hidden;overscroll-behavior:none}
 @keyframes appear{from{opacity:.38}to{opacity:1}}
 /* Prevent the underlying page from receiving focus in viewport fallback mode. */
 body.presenting :is(.top,.title,.panel,.foot){visibility:hidden}
+/* The entire viewport belongs to the map. The source panel opens from
+   the upper corner and the standard map keeps its licence link in view. */
+.viewer{position:relative;--padR:calc(12px + env(safe-area-inset-right));--padT:calc(12px + env(safe-area-inset-top))}
+#extras,#osmTop{display:none}
+.immersive #extras{top:calc(var(--top) + 51px);right:var(--right);display:flex;gap:7px}
+#extras button{display:grid;place-items:center;background:var(--glass);color:var(--float);border:1px solid var(--glassline);border-radius:12px;width:44px;height:42px;box-shadow:0 2px 12px #081a1425}
+#extras button:is(:hover,[aria-expanded=true]),#extras #filterFull.active{color:var(--tint);background:#334f40;border-color:#b8d488}
+#extras svg{width:20px;height:20px}
+.immersive #osmTop{display:block;position:absolute;top:calc(var(--top) + 100px);right:var(--right);z-index:3;background:#10211bed;color:#fcfffa;border-radius:6px;font-size:11px;line-height:1.5;padding:3px 6px}
+.immersive.clean #osmTop{top:var(--top);right:var(--right);z-index:10}
+.immersive .credits{display:none}
+.immersive.showCredits .credits{display:flex;position:absolute;top:calc(var(--padT) + 101px);right:var(--padR);width:min(338px,calc(100% - 2 * var(--padR)));padding:14px 16px;gap:8px;background:#12251ffa;border:1px solid #627b6c;box-shadow:0 5px 22px #0004;border-radius:14px;z-index:5;font-size:12px;line-height:1.5;color:#dfede5;max-height:calc(100% - 120px);overflow:auto}
+#layers #surface{display:flex;align-items:center;width:100%;margin-top:6px}
+#layers #surface button{flex:1;padding:6px 9px;font-size:13px;min-height:34px}
+#layers #surface button[aria-pressed=true]{color:#14261f;background:var(--tint)}
+#dock .transport #pinFull{color:var(--tint);background:#314f40}
+#filters{width:100%;margin-top:10px;justify-content:start;gap:8px;font-size:14px;min-height:42px;padding:7px 11px}
+#filters small{margin-left:auto;font-size:12px;color:var(--dim);font-weight:500}
+#filters.active{border-color:#8bb16f}#filters.active small,.evidence{color:var(--tint)}
+#filterSummary{margin-top:7px;font-size:12px}.evidence{margin-top:5px;font-size:13px}
+#finder{width:min(460px,calc(100vw - 24px));border:1px solid #4a6655;max-width:none;max-height:calc(100dvh - 32px);border-radius:20px;background:#162822;color:var(--txt);padding:0;box-shadow:0 16px 64px #0007;overflow:hidden}
+#finder::backdrop{background:#07110ed1}
+#findForm{display:flex;flex-direction:column;max-height:calc(100dvh - 36px);--p:22px}
+#findForm>.flex{padding:14px var(--p) 0}#cancelFilters{width:38px;height:38px}#cancelFilters svg{height:23px;width:23px}
+#filterArea{padding:0 var(--p) 15px;border-bottom:1px solid var(--line)}
+.filterBody{overflow:auto;overscroll-behavior:contain;min-height:0;padding:16px var(--p) 8px}
+#finder fieldset{padding:0;margin:0;border:none;min-width:0}
+#finder legend,.limits label,.typeLabel,.tick span{font-weight:600;font-size:14px;line-height:1.4}
+.choice{display:flex;border-radius:12px;border:1px solid #415c4d;background:#101f1a;padding:4px;gap:3px;margin-top:8px}
+.choice label{flex:1;position:relative;cursor:pointer}
+.choice input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0}
+.choice span{display:grid;place-items:center;min-height:38px;border-radius:9px;color:var(--dim);font-size:14px;font-weight:600}
+.choice input:checked+span{color:var(--tint);background:#33503f}
+.choice input:focus-visible+span{outline:2px solid var(--tint)}
+.limits{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:17px}
+.limits span{font-weight:400;color:var(--dim)}
+.limits input,#surfacePick{display:block;width:100%;margin-top:7px;font-size:16px;min-height:44px}
+.typeLabel{display:block;margin-top:16px}
+.filterBody .fine,.tick small{display:block;font-size:12.5px;color:#b8c9c0;line-height:1.5;font-weight:400;margin-top:6px}
+#surfaceHint{margin-bottom:13px}
+.tick{display:flex;align-items:center;gap:22px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;justify-content:space-between}
+.tick small{margin-top:3px}.tick input{width:21px;height:21px;flex:none;accent-color:var(--tint);cursor:pointer;margin-right:4px}
+.filterBody .caution{margin:4px 0 6px;color:#dfcf9c}
+.filterActions{border-top:1px solid var(--line);display:flex;gap:18px;padding:14px var(--p) max(14px,env(safe-area-inset-bottom))}
+.filterActions .plain{flex:1}.filterActions .action{flex:3}
+@media(max-width:920px){
+  .immersive #extras{gap:5px;top:calc(var(--top) + 49px)}#extras button{width:42px;height:40px}
+}
+@media(max-width:540px){
+  #findForm{--p:17px}#finder{max-height:calc(100dvh - 14px)}#findForm{max-height:calc(100dvh - 16px)}
+  .limits label{font-size:13px}.filterBody{padding-top:13px}
+  .transport .timing{margin-inline:3px}.transport #autoFull{width:72px}
+}
+@media(max-width:405px){
+  #extras button{width:40px}
+  #layers #surface button{padding:6px;font-size:12px;min-height:32px}
+  .transport{padding:4px;gap:1px}.transport button,.transport a{width:40px}
+  .transport .timing{margin-inline:2px;gap:3px}.transport .timing input{width:45px}
+}
+@media(max-width:350px){
+  #layers #surface button{padding:5px 3px}
+  .transport .timing input{width:40px;font-size:15px}
+  #dock .transport #autoFull{width:60px;gap:2px}
+  #dock .transport :is(a,button){min-width:34px;width:36px}
+}
+@media(max-height:460px) and (orientation:landscape){
+  .immersive .zoom{bottom:8px}
+  .immersive #osmTop{top:var(--top);right:calc(var(--right) + 102px)}
+  #finder .filterActions{padding-block:8px}
+  #filterArea{padding-bottom:6px}
+}

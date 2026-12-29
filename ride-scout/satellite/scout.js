@@ -9,6 +9,7 @@
   ].map(([name,lat,lon])=>({name,lat,lon}));
   let origin={...presets[0],radius:50},draft,previousView,spot=null,spots=[],index=-1;
   let roads=true,ticket=0,loading=false,auto=null,areaRequest=0;
+  let filters={...ScoutFinder.defaults};
   let duration=20,seconds=20;
   const valid=n=>Number.isInteger(n)&&n>=5&&n<=600;
   try{const n=Number(localStorage.getItem('scout.interval'));if(valid(n))duration=n}catch{}
@@ -58,7 +59,7 @@
     if(!spot){
       $('spotTitle').textContent=loading?(roads?'Looking for roads…':'Choosing a spot…'):'Try another spot';
       $('relative').textContent='Within '+origin.radius+' km of '+origin.name;
-      $('coords').textContent='Coordinates';
+      $('coords').textContent='Coordinates';$('evidence').hidden=true;
     }
     sync();
   }
@@ -71,6 +72,15 @@
     $('spotTitle').textContent=p.road?.label||'Random point';
     const d=distance(origin,p);
     $('relative').textContent=(d<1?Math.round(d*1000)+' m':d.toFixed(1)+' km')+' '+heading(origin,p)+' of '+origin.name;
+    const facts=[];
+    if(p.turn)facts.push('Hairpin · '+p.turn+'°');
+    else if(p.shape==='winding')facts.push('Winding road');
+    if(Number.isFinite(p.elevation))facts.push('~'+Math.round(p.elevation).toLocaleString()+' m elevation');
+    if(p.junctions!==undefined)facts.push(p.junctions+' junction'+(p.junctions===1?'':'s')+' within 350 m');
+    if(p.road?.kind==='track'&&p.road.label!=='Mapped track')facts.push('Mapped track');
+    if(ScoutFinder.unpaved(p.road?.surface))facts.push('Tagged unpaved');
+    else if(p.road?.kind==='track')facts.push(p.road.surface==='paved'?'Paved':'Surface unknown');
+    $('evidence').textContent=facts.join(' · ');$('evidence').hidden=!facts.length;
     $('coords').textContent=coord(p).replace(',',', ');
     for(const [id,url] of Object.entries(links(p))){
       $(id).hidden=!url;if(url)$(id).href=url;else $(id).removeAttribute('href');
@@ -83,9 +93,19 @@
     if(!spot)ScoutMap.waitForSpot(origin);
     if(index<spots.length-1){loading=false;display(spots[++index]);return}
     const recent=spots.slice(-10);
-    let pick=null,responded=false;
+    let pick=null,responded=false,reason='';
+    const filtered=roads&&ScoutFinder.active(filters);
+    if(filtered){
+      const live=()=>ticket===id;
+      if(filters.from>=origin.radius)reason='Minimum distance must be smaller than your search radius. Edit Road filters.';
+      else try{
+        const result=await ScoutFinder.search(origin,filters,recent,live,t=>{if(live())message(t)});
+        if(!live())return;
+        pick=result.spot;reason=result.error;
+      }catch{reason='The filtered search could not finish. Try another area or reset Road filters.'}
+    }
     const start=Date.now();
-    for(let i=0;i<(roads?6:1);i++){
+    for(let i=0;i<(filtered?0:roads?6:1);i++){
       const t=random(origin,origin.radius);
       if(!roads){pick=t;break}
       const m=world(t),z=13,x=Math.floor(m.x*(2**z)),y=Math.floor(m.y*(2**z));
@@ -99,7 +119,14 @@
       if(Date.now()-start>9500)break;
     }
     if(ticket!==id)return;
-    loading=false;
+    loading=false;message('');
+    if(!pick&&filtered){
+      status();
+      if(auto&&spot){seconds=duration;countdown()}else stop();
+      if(!spot)ScoutMap.waitForSpot(origin,false);
+      message(reason||'No match. Adjust Road filters or try again.');
+      return;
+    }
     if(!pick){
       status();
       if(auto&&spot){
@@ -123,14 +150,62 @@
   }
   $('back').onclick=()=>{stop();message('');if(index>0)display(spots[--index])};
   $('next').onclick=()=>{stop();pick()};
-  function moveToMode(on){
+  function moveToMode(on,force=false){
     stop();message('');
-    if(roads===on&&spot&&!loading)return;
-    ++ticket;loading=false;roads=on;
+    if(!force&&roads===on&&spot&&!loading)return;
+    ++ticket;loading=false;roads=on;filterLabel();
     $('onRoad').setAttribute('aria-pressed',on);$('any').setAttribute('aria-pressed',!on);
     $('modeHint').textContent=on?'Picks a mapped road. Access and Street View coverage can vary.':'Picks a point anywhere inside your radius, including forests and water.';
     index=-1;spots=[];spot=null;pick();
   }
+  function filterLabel(){
+    const label=ScoutFinder.title(filters),on=roads&&!!label;
+    $('filters').classList.toggle('active',on);$('filterFull').classList.toggle('active',on);
+    $('filterCount').textContent=on?'Edit':!roads?'Switch to roads':'Any road';
+    $('filterSummary').hidden=!on;$('filterSummary').textContent=label;
+    $('filterFull').title=on?'Road filters · '+label:'Road filters';
+  }
+  function describeFilters(){
+    const f=$('findForm').elements.shape.value;
+    $('shapeHint').textContent={
+      any:'Choose any mapped road that matches your settings.',
+      winding:'Looks for repeated bends in both directions along one road. A single square corner won’t qualify.',
+      hairpin:'Looks for a sustained turn of about 130° or more, away from junctions.'
+    }[f];
+    $('surfaceHint').textContent={
+      roads:'Includes local roads with unknown surface. Excludes tracks.',
+      all:'Includes mapped tracks, even when the surface is unknown.',
+      rough:'Includes unpaved roads and tracks with no known paving. Some tracks lack surface tags.',
+      unpaved:'Requires an unpaved surface tag. Coverage can be sparse.'
+    }[$('surfacePick').value];
+  }
+  function fillFilters(f){
+    $('findForm').elements.shape.value=f.shape;
+    $('minimum').value=f.minimum??'';
+    $('fromCentre').value=f.from||'';
+    $('surfacePick').value=f.surface;
+    $('quiet').checked=f.quiet;$('skipHighways').checked=f.skipHighways;
+    describeFilters();
+  }
+  $('filters').onclick=$('filterFull').onclick=()=>{
+    stop();
+    $('filterArea').textContent='Within '+origin.radius+' km of '+origin.name;
+    $('fromCentre').max=(origin.radius-.1).toFixed(1);
+    fillFilters(filters);$('finder').showModal();
+  };
+  $('findForm').onchange=describeFilters;
+  $('cancelFilters').onclick=()=>$('finder').close();
+  $('resetFilters').onclick=()=>fillFilters(ScoutFinder.defaults);
+  $('findForm').onsubmit=e=>{
+    e.preventDefault();
+    if(!$('findForm').reportValidity())return;
+    filters={shape:$('findForm').elements.shape.value,surface:$('surfacePick').value,
+      quiet:$('quiet').checked,skipHighways:$('skipHighways').checked,
+      minimum:$('minimum').value===''?null:+$('minimum').value,from:+$('fromCentre').value};
+    $('finder').close();moveToMode(true,true);
+    if(!$('viewer').classList.contains('immersive')&&matchMedia('(max-width:760px)').matches)
+      $('viewer').scrollIntoView({block:'start'});
+  };
   $('onRoad').onclick=()=>moveToMode(true);
   $('any').onclick=()=>moveToMode(false);
   function start(){
@@ -235,6 +310,6 @@
       $('areaStatus').textContent=$('hits').hidden?'No matches. Try a region or coordinates.':'';
     }catch{if(id===areaRequest)$('areaStatus').textContent='Search unavailable. Use coordinates, a preset or the map.'}
   };
-  ScoutPlayer.init(start,stop);countdown();
+  ScoutPlayer.init(start,stop);countdown();filterLabel();
   ScoutMap.init(origin,showArea,stop);label();pick();
 })();

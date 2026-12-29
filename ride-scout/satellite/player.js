@@ -21,7 +21,12 @@ const ScoutPlayer=(()=>{
       held.addEventListener('release',()=>{if(held===lock)lock=null},{once:true});
     }catch{/* Browser or power settings can deny the optional screen lock. */}
   }
+  function credits(on){
+    viewer.classList.toggle('showCredits',on);
+    $('creditToggle').setAttribute('aria-expanded',String(on));
+  }
   function hide(on){
+    credits(false);
     clean=on;viewer.classList.toggle('clean',on);
     $('restore').hidden=!on;
     clearTimeout(tip);$('restoreTip').hidden=!on;
@@ -69,7 +74,11 @@ const ScoutPlayer=(()=>{
     $('lastFull').onclick=()=>$('back').click();
     $('nextFull').onclick=()=>$('next').click();
     $('autoFull').onclick=()=>$('auto').click();
-    $('panoFull').addEventListener('click',stop);
+    for(const id of ['panoFull','pinFull'])$(id).addEventListener('click',stop);
+    $('creditToggle').onclick=()=>credits(!viewer.classList.contains('showCredits'));
+    doc.addEventListener('pointerdown',e=>{
+      if(fullscreen&&!$('creditToggle').contains(e.target)&&!$('credits').contains(e.target))credits(false);
+    });
     doc.addEventListener('visibilitychange',wake);
     window.addEventListener('pagehide',()=>{if(fullscreen)full(false)});
     doc.addEventListener('fullscreenchange',()=>{
@@ -77,7 +86,8 @@ const ScoutPlayer=(()=>{
       else if(native){native=false;full(false)}
     });
     doc.addEventListener('keydown',e=>{
-      if(!fullscreen||e.key!=='Escape')return;
+      if(!fullscreen||e.key!=='Escape'||$('finder').open)return;
+      if(viewer.classList.contains('showCredits')){credits(false);return}
       e.preventDefault();
       if(clean)hide(false);else full(false);
     });
@@ -87,10 +97,20 @@ const ScoutPlayer=(()=>{
     $('nextFull').disabled=waiting;
     $('autoFull').disabled=$('auto').disabled;
     $('saver').disabled=!p||waiting;
-    $('panoFull').setAttribute('aria-disabled',String(!p));
-    if(p)$('panoFull').href=$('pano').href;
-    else $('panoFull').removeAttribute('href');
-    $('dockInfo').textContent=waiting?'Finding a spot…':message||(p?$('spotTitle').textContent+' · '+$('relative').textContent:'No spot selected');
+    for(const name of ['pin','pano']){
+      const link=$(name+'Full');
+      link.setAttribute('aria-disabled',String(!p));
+      if(p)link.href=$(name).href;
+      else link.removeAttribute('href');
+    }
+    const info=$('dockInfo');
+    info.classList.toggle('alert',!waiting&&!!message);
+    info.textContent=waiting?message||'Finding a spot…':message||(p?$('spotTitle').textContent+' · '+$('relative').textContent:'No spot selected');
+    if(p&&!waiting&&!message&&!$('evidence').hidden){
+      const facts=document.createElement('small');
+      facts.textContent=$('evidence').textContent.replace(' m elevation',' m').replace(' within 350 m',' / 350 m').replace('Winding road','Winding').replace('Hairpin · ','Hairpin ');
+      info.append(facts);
+    }
   }
   return {init,sync,hidden:()=>clean};
 })();

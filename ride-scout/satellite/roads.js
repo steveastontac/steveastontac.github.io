@@ -31,15 +31,15 @@ const ScoutRoads=(()=>{
     reader(bytes).fields((n,v)=>{if(n===1)result=decoder.decode(v);else if(n===7)result=!!v;else result=v});
     return result;
   }
-  const classes={trunk:'Trunk road',primary:'Primary road',secondary:'Secondary road',tertiary:'Tertiary road',
+  const classes={track:'Mapped track',trunk:'Trunk road',primary:'Primary road',secondary:'Secondary road',tertiary:'Tertiary road',
     minor:'Local road',residential:'Residential road',unclassified:'Local road',road:'Local road',living_street:'Residential road'};
   const flagged=v=>!!v&&!['no','0','false'].includes(v);
-  const blocked=new Set(['no','private','customers','permit','restricted','agricultural','forestry']);
-  const allowed=t=>Object.hasOwn(classes,t.class||t.kind)&&t.brunnel!=='tunnel'&&
+  const blocked=new Set(['no','private','customers','permit','restricted','agricultural','forestry','delivery','destination','emergency','use_sidepath']);
+  const allowed=t=>Object.hasOwn(classes,t.class||t.kind)&&t.brunnel!=='tunnel'&&!flagged(t.expressway)&&
     ![t.rail,t.ramp,t.indoor,t.construction,t.tunnel].some(flagged)&&
     ![t.access,t.motorcar,t.motor_vehicle,t.vehicle,t.motorcycle].some(v=>blocked.has(v));
   function decode(bytes,x,y,z){
-    const roads=[],nTiles=2**z,delta=n=>(n>>>1)^-(n&1);
+    const roads=[],network=[],nTiles=2**z,delta=n=>(n>>>1)^-(n&1);
     reader(bytes).fields((n,layer)=>{
       if(n!==3)return;
       let name,extent=4096;
@@ -60,8 +60,12 @@ const ScoutRoads=(()=>{
           if(k===2){const tags=reader(v);while(tags.more())t[keys[tags.read()]]=vals[tags.read()]}
           if(k===3)type=v;if(k===4)geom=v;
         });
-        if(type!==2||!geom||!allowed(t))continue;
-        const kind=t.class||t.kind,stream=reader(geom);
+        if(type!==2||!geom)continue;
+        const kind=t.class||t.kind,eligible=allowed(t);
+        // Include through roads and services in the junction graph even if
+        // they cannot be selected. Footpaths and railway lines do not count.
+        if(!eligible&&(!['service','motorway','trunk','primary','secondary','tertiary','minor','residential','unclassified','track'].includes(kind)||t.rail||t.indoor))continue;
+        const stream=reader(geom);
         let u=0,v=0,seg;
         while(stream.more()){
           const cmd=stream.read(),op=cmd&7,count=cmd>>>3;
@@ -69,14 +73,20 @@ const ScoutRoads=(()=>{
           for(let j=0;j<count;j++){
             u+=delta(stream.read());v+=delta(stream.read());
             if(op===1){
-              seg={pts:[],kind,label:t.name_en||t.name||t.ref||classes[kind]};
-              roads.push(seg);
+              seg={pts:[],kind,eligible,label:t.name_en||t.name||t.ref||classes[kind],
+                surface:t.surface||'',bridge:t.brunnel==='bridge'||flagged(t.bridge),
+                level:t.layer??t.brunnel??'ground',ref:t.ref||''};
+              network.push(seg);
+              if(eligible&&kind!=='track')roads.push(seg);
             }
             if(seg)seg.pts.push({x:(x+u/extent)/nTiles,y:(y+v/extent)/nTiles});
           }
         }
       }
     });
+    // Tracks are opt-in. Keep the existing 2D overlay and normal picks unchanged.
+    roads.tracks=network.filter(s=>s.kind==='track'&&s.eligible);
+    roads.network=network;
     return roads;
   }
   // The public TileJSON points at a versioned data set. Resolve it once.

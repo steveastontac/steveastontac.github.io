@@ -107,7 +107,7 @@ const ScoutMap=(()=>{
     ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#23352f';ctx.fillRect(0,0,W,H);
     $('scale').hidden=!spot&&!area;
     if(!spot&&!area){
-      note.textContent=waiting?'Finding a spot…':'Choose Anywhere or change your search area';
+      note.textContent=waiting?'Finding a spot…':'Adjust road filters or change the area';
       note.hidden=false;fetching=false;finishTransition();return;
     }
     const tiles=viewport(clamp(Math.round(z),3,sat?14:18));
@@ -142,7 +142,9 @@ const ScoutMap=(()=>{
   function updateCredit(){
     c.hidden=relief;$('terrainCredit').hidden=!relief;
     $('orbitMode').setAttribute('aria-pressed',String(relief));
-    $('spin').hidden=$('texture').hidden=!relief;
+    $('spin').hidden=$('surface').hidden=!relief;
+    if(!relief)$('osmTop').hidden=sat;
+    $('viewer').classList.toggle('in3d',relief);
     $('roadText').textContent=relief?'Road':'Roads';
     $('satCredit').hidden=!sat;$('overlay').hidden=!!area||!sat||(relief&&!spot?.road);
     if(relief){
@@ -228,7 +230,7 @@ const ScoutMap=(()=>{
   function waitForSpot(p,busy=true){
     waiting=busy;spot=null;area=null;focus=world(p);
     $('frame').classList.remove('pick');updateCredit();paint();
-    if(relief&&!busy)$('terrainNote').textContent='Choose Anywhere or change your search area.';
+    if(relief&&!busy)$('terrainNote').textContent='Adjust road filters or change the area.';
   }
   function show(p){
     if(spot&&!relief&&sat&&!area&&$('viewer').classList.contains('clean')){
