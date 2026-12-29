@@ -1,0 +1,117 @@
+.main {align-self:start;width:100%}
+.main:not(.expanded) .canvasframe{flex:none;width:100%;height:clamp(410px,54vh,780px)}
+.viewhead{flex-wrap:wrap}
+.controls .blend,.roadTools,.mapReport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.blend b,#exagLabel,#clock{font-variant-numeric:tabular-nums;font-size:14px}
+#exagLabel{min-width:32px}
+#surfaceControls label,.profile label,.extraGrid label{font-size:14px}
+#surfaceControls input{margin:0;min-height:24px}
+#resolution{margin-left:auto}
+.mapReport{font-size:13px;color:var(--muted);margin-bottom:5px}
+.layer-toggle[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 45%,var(--paper))}
+#placesToggle i,#bendsToggle i{width:10px;height:10px;border-radius:50%;background:#6e49c9}
+#highlightsToggle i{height:12px;width:14px;clip-path:polygon(0 100%,50% 0,100% 100%);background:var(--accent)}
+#roadColors i{height:6px;background:linear-gradient(to right,#5255c8,#218dde,#12ccbc,#ffdb58,#ff703c)}
+#bendsToggle i{background:#c37609;border-radius:3px;transform:rotate(45deg)}
+#roadKey{margin:0 0 6px;gap:7px;font-size:14px;font-variant-numeric:tabular-nums}
+#roadRamp{display:block;height:8px;border-radius:6px;flex:1;max-width:214px;min-width:42px}
+.main.expanded .canvasframe>a#osmCredit:not([hidden]){display:block!important}
+#osmCredit{position:absolute;left:4px;bottom:3px;right:auto;z-index:2;font-size:12px;border-radius:4px;text-decoration:none}
+.layer-status{padding-top:5px}
+#dataStatus{padding:0}
+.summaryBox{border-radius:12px;border:1px solid var(--line);overflow:hidden;background:var(--paper)}
+.highlightItem{width:100%;background:none;border:none;color:var(--ink);text-align:left;display:flex;gap:12px;align-items:center;padding:12px;line-height:1.45;overflow-wrap:anywhere}
+.highlightItem+.highlightItem{border-top:1px solid var(--line)}
+.highlightItem:disabled{cursor:default}
+.highlightItem:not(:disabled):hover,.highlightItem.current{background:var(--soft)}
+.highlightItem:focus-visible{outline-offset:-3px}
+.highlightItem strong,.highlightItem .sub{display:block}
+.highlightItem strong{font-size:18px;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.highlightItem:disabled strong{font-size:14px;font-weight:600;letter-spacing:0}
+.symbol{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+.symbol.hill{color:#15553e;background:#def1e5}
+.symbol.road{color:#155183;background:#d9ebff}
+.symbol svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.roadTools{margin:11px 0 8px;gap:6px}
+.roadTools button{flex:1 0 auto;justify-content:center;padding:10px 7px}
+#bendInfo{margin-bottom:8px;color:var(--ink)}
+#highlights{border-bottom:1px solid var(--line);padding-bottom:19px;margin-bottom:18px}
+.placesHead{margin-bottom:10px}.placesHead h2{margin:0}
+#hidePlaces{font-size:13px;padding:7px;white-space:nowrap}
+.place{overflow-wrap:anywhere;min-width:0}
+.place.current{border-color:#906ddd;box-shadow:inset 3px 0 #8762d5;background:var(--soft)}
+.place .locate{border:0;display:flex;gap:8px;align-items:center;padding:0 0 6px;background:none;color:var(--ink);font-size:14px;text-align:left;font-weight:650}
+.place .pinId{display:grid;place-items:center;min-width:24px;height:24px;border-radius:50%;background:#6845b9;color:white;font-size:12px}
+.place .inline{margin-top:5px;gap:12px}
+.place a{text-decoration:underline;text-underline-offset:3px}
+.places{max-height:min(65vh,740px);overflow:auto}
+#profile:not([hidden]){display:block;margin:12px 0 2px;padding:14px}
+#profile h3{margin:0;font-size:16px}
+#profileText{margin-top:8px;font-size:14px;color:var(--ink)}
+#profileCanvas{height:146px;cursor:crosshair;touch-action:pan-y}
+#profileReadout{font-variant-numeric:tabular-nums}
+#profileSource{white-space:nowrap;text-overflow:ellipsis}
+.extras{padding:8px 0 12px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.extras summary{font-size:14px;font-weight:650;cursor:pointer;color:var(--ink)}
+.extraGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:22px}
+.extraGrid>div{min-width:0}.extraGrid input{max-width:100%;margin:6px 0;font-size:14px}
+.extraGrid button,.mapReport button{padding:6px 9px;font-size:13px;margin-top:5px}
+#trackFile::file-selector-button{background:var(--soft);color:var(--ink);border:0;border-radius:6px;font:inherit;padding:9px;cursor:pointer}
+#clock{margin-top:6px;color:var(--accent)}
+@media(min-width:651px) and (max-width:1100px){
+ .inspect{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+ .inspect section:last-child{grid-column:1/-1}
+ #highlights{border:0}
+}
+@media(max-width:750px){
+ .main:not(.expanded) .canvasframe{height:clamp(360px,50vh,580px)}
+ #resolution{width:100%;margin:0}
+ .renderer-note{display:none}
+ .tools{bottom:25px;right:9px}
+ .layer-toggle{padding:9px 8px;gap:6px}
+ .floating{font-size:12px;top:8px;left:8px;padding:7px 9px}
+ .stat{overflow-wrap:anywhere}
+}
+@media(max-width:410px){.tools{gap:4px}.tools button{padding:8px 6px}}
+#profile>.between:first-child{flex-wrap:wrap}
+.profileActions{margin-left:auto}
+#profileSource{min-width:0}
+#pickRoad{flex:none;white-space:nowrap}
+#pickRoad[aria-pressed=true]{color:var(--base);background:var(--ink)}
+#roadLocation{display:inline-block;margin-top:5px;color:var(--accent)}
+#profileTitle{overflow-wrap:anywhere}
+#roadCoords{font-variant-numeric:tabular-nums}
+#highRoadLink{display:block;color:var(--accent);padding:0 12px 12px;line-height:1.5;text-underline-offset:3px}
+@media(max-width:1080px){#osmCredit{font-size:11px}}
+#terrain.pan{cursor:move}
+#terrain.dragging{cursor:grabbing}
+.tools{align-items:stretch;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px)}
+.tools button{min-height:36px}
+#panMode{display:flex;align-items:center;gap:5px}
+.zoomTools{display:flex;align-items:stretch}
+.zoomTools button{border-radius:0}
+.zoomTools button:first-child{border-radius:7px 0 0 7px}
+.zoomTools button:last-child{border-radius:0 7px 7px 0}
+#plus,#minus{min-width:33px;font-size:17px;padding:3px}
+#zoomReadout{font-size:13px;width:55px;padding-inline:2px;font-variant-numeric:tabular-nums;border-inline:0}
+.night .layer-toggle[aria-pressed=true]{background:#304f40;color:#eef8f1}
+.night .symbol.hill{color:#afedc8;background:#284f3e}
+.night .symbol.road{color:#b6dcff;background:#25465c}
+.night .mapcredit,.night #osmCredit{background:#122119e8;color:#e0ede4}
+.night .mapcredit a{color:inherit}
+.night #roadKey{color:var(--text)}
+@media(max-width:850px){
+ .tools{bottom:27px;right:8px;max-width:calc(100% - 40px)}
+ .tools button{padding:6px 8px}
+ #profileBtn{font-size:13px}
+}
+@media(max-width:480px){
+ .tools{bottom:26px;max-width:calc(100% - 42px);gap:5px}
+ #panMode svg{display:none}
+ .tools button{padding:6px 7px}
+ .canvasframe #viewHint{max-width:94%}
+}
+#satCredit{bottom:3px;left:auto;right:4px;font-size:12px;border-radius:4px;text-decoration:none;z-index:2}
+.main.expanded .canvasframe>a#satCredit:not([hidden]){display:block!important}
+.tools{bottom:28px}
+@media(max-width:480px){#satCredit,#osmCredit{font-size:10px}}
