@@ -1,0 +1,131 @@
+html{--glass:#10231ee8;--glassline:#d1efcc45;--float:#f6faee}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.top{padding-top:env(safe-area-inset-top)}
+.mapFrame{--gap:13px;--low:14px;--left:var(--gap);--right:var(--gap);--top:var(--gap)}
+.floatUI,#heightLabel,#restoreTip,.terrainStatus{position:absolute;z-index:2}
+#chrome,.effects,.transport,.intervalBar,.timing,#orbitMode{display:flex;align-items:center}
+#layers{left:var(--left);top:var(--top);width:fit-content}
+#chrome{gap:7px;right:var(--right);top:var(--top)}
+#chrome button,.effects button,#layers .segment,.zoom,.transport,#restoreTip,#dockInfo,#heightLabel,.terrainStatus:not(:has([hidden]:only-child)){
+  background:var(--glass);border:1px solid var(--glassline);border-radius:13px;color:var(--float);
+  box-shadow:0 3px 13px #07191024;
+}
+#chrome button,.effects button,.zoom button,.transport button,.transport a,#layers .segment button{
+  min-height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center;color:var(--float);
+  font-size:14px;font-weight:600;gap:5px;
+}
+#layers .segment{padding:3px}
+#layers .segment button{padding:7px 12px;min-height:36px}
+#layers .segment [aria-pressed=true]{background:#3f604d;color:#e1f6bb}
+#layers .icon{width:17px;height:17px}
+.effects{margin-top:8px;gap:6px}
+#layers .effects button{font-size:13px;min-height:38px;border-radius:11px;padding:7px 11px}
+#layers .effects #spin{min-width:38px}
+.effects button[aria-pressed=true]{color:#e1f6bb}
+#chrome button{height:44px;width:44px}
+#chrome .icon,.transport .icon{width:21px;height:21px}
+.zoom{right:var(--right);bottom:var(--low);padding:2px}
+.zoom button{font-size:23px}
+.north{top:auto;bottom:var(--low);left:var(--left);right:auto;pointer-events:none;display:flex;flex-direction:column;gap:3px;padding:6px;align-items:center}
+.north svg{width:19px;height:19px}
+#scale,#heightLabel{bottom:var(--low);left:calc(var(--left) + 40px)}
+#heightLabel{border-radius:8px;padding:4px 9px;font-size:12px;line-height:1.4;pointer-events:none}
+#heightLabel:empty{display:none}
+#mapNote{bottom:calc(var(--low) + 43px);max-width:61%;z-index:2}
+#stage{position:absolute;inset:0;background:radial-gradient(ellipse at 49% 46%,#38524a 0,#223933 46%,#102520 94%);overflow:hidden}
+#stage:before{content:"";position:absolute;inset:0;background-image:radial-gradient(#cee6b51e .8px,transparent 1px);background-size:17px 17px;mask-image:linear-gradient(135deg,#fff,transparent 54%,#fff)}
+#stage.ready:after{content:"";position:absolute;width:min(64%,76vh);height:12%;left:50%;top:65%;transform:translateX(-50%);border-radius:50%;background:#08140d62;filter:blur(22px);pointer-events:none}
+#stage canvas{z-index:1}
+#land{pointer-events:none}
+#stage:not(.ready) canvas,#stage:not(.ready) #anchor{visibility:hidden}
+#anchor{position:absolute;left:0;top:0;z-index:2;pointer-events:none}
+#anchor:before,#anchor:after{content:"";position:absolute;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 2px 6px #0007}
+#anchor:before{height:23px;width:23px;border:1px solid #fff9;background:#1d362b4d}
+#anchor:after{height:11px;width:11px;background:#ddffa0;border:2px solid #12251c}
+.mapFrame .terrainStatus{bottom:calc(var(--low) + 39px);left:50%;transform:translateX(-50%);padding:7px 9px;max-width:72%;font-size:12px;text-align:center;width:max-content;z-index:2}
+#stage:not(.ready) .terrainStatus{bottom:auto;top:50%;transform:translate(-50%,-50%)}
+.terrainStatus:has(#terrainNote[hidden]):has(#retry3d[hidden]){display:none}
+#retry3d{border:none;background:transparent;font-size:13px;font-weight:600;color:var(--tint);margin-left:4px}
+.intervalBar{justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:12px}
+.timing{font-size:13px;color:#c0d2c6;white-space:nowrap;justify-content:center;gap:5px}
+.timing .icon{width:16px}
+.timing input{width:51px;height:37px;text-align:center;font-size:16px;font-weight:600;padding:0 3px;appearance:textfield;font-variant-numeric:tabular-nums}
+.timing input::-webkit-inner-spin-button,.timing input::-webkit-outer-spin-button{-webkit-appearance:none}
+.timing input:invalid{border-color:#efaa79}
+#saver{font-size:13px;min-height:38px}
+.foot{padding:14px 0 3px}.foot+.foot{padding:4px 0}.foot[data-visit-count]{padding:6px 0 22px;font-size:12px;color:#96aca2}
+#dock,.mapFrame.pick #chrome,.mapFrame.pick #orbitMode,.mapFrame.pick .effects{display:none}
+.viewer.immersive{position:fixed;inset:0;z-index:1000;width:100%;height:100%;height:100dvh;display:flex;flex-direction:column;gap:0;background:#0c1814;box-sizing:border-box}
+body.presenting{overflow:hidden;overscroll-behavior:none}
+.immersive .mapFrame{--gap:16px;--left:calc(var(--gap) + env(safe-area-inset-left));--right:calc(var(--gap) + env(safe-area-inset-right));--top:calc(var(--gap) + env(safe-area-inset-top));--low:14px;border:none;border-radius:0;min-height:0;height:auto;flex:1}
+.immersive .credits{display:flex;gap:0 6px;align-items:center;justify-content:center;background:#0c1814;font-size:10px;color:#b8c9c2;line-height:1.3;text-align:center;padding:4px max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+.immersive #dock{display:flex;flex-direction:column;align-items:center;gap:7px;bottom:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 16px)}
+#dockInfo{font-size:13px;font-weight:550;text-align:center;padding:6px 12px;border-radius:10px;max-width:80vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#dockInfo:empty{display:none}
+.transport{padding:5px;gap:3px;border-radius:17px;max-width:100%}
+.transport button,.transport a{width:46px;height:45px;border:0;background:transparent;border-radius:11px;padding:0}
+.transport [aria-disabled=true]{pointer-events:none;opacity:.5}
+.transport #autoFull{width:85px;background:#d9eea8;color:#10231d;font-size:13px;font-variant-numeric:tabular-nums}
+.transport .timing{margin:0 6px}
+.transport input{height:39px;color:#f5fbef}
+#restore{position:absolute;inset:0;z-index:9;width:100%;height:100%;border:none;cursor:none;background:none;padding:0;outline-offset:-6px;touch-action:none;-webkit-tap-highlight-color:transparent}
+#restoreTip{top:12%;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;text-align:center;pointer-events:none;z-index:10;padding:9px 13px;font-size:13px}
+.viewer.clean #frame .floatUI,.viewer.clean #scale,.viewer.clean #heightLabel,.viewer.clean #retry3d,.viewer.clean .terrainStatus:has(#retry3d[hidden]){display:none}
+.viewer.clean #frame #dock{display:none}
+.viewer.clean #stage:not(.ready) .terrainStatus{display:block}
+.viewer.clean #mapNote{bottom:18px}
+@media(hover:hover){#chrome button:hover,.effects button:hover,.transport button:hover,.transport a:hover{background:#3c564b}}
+@media(max-width:920px){
+ .mapFrame{--gap:9px;--low:10px}
+ #layers .segment button{padding:7px 9px;font-size:13px}
+ .immersive .mapFrame{--gap:12px}
+ #chrome{gap:5px}
+ #chrome button{height:43px;width:42px}
+ .zoom button{min-width:36px;min-height:37px}
+ #layers .effects button{padding:7px 9px;min-height:35px}
+ .effects{margin-top:6px}
+ .intervalBar .timing .icon{display:none}
+}
+@media(max-width:760px){
+ .immersive .mapFrame{--low:119px}
+ .immersive .north,.immersive #scale,.immersive #heightLabel{bottom:var(--low)}
+ .immersive .zoom button{min-width:42px;min-height:43px}
+ .viewer:not(.immersive) .north{display:none}
+ .viewer:not(.immersive) #heightLabel,.viewer:not(.immersive) #scale{left:var(--left)}
+ .viewer:not(.immersive) .terrainStatus,.viewer:not(.immersive) #mapNote{max-width:64%;bottom:42px;font-size:11px}
+ .viewer:not(.immersive) #stage:not(.ready) .terrainStatus{bottom:auto}
+ .transport button,.transport a{width:41px}
+}
+@media(max-width:405px){
+ #layers .segment button{padding:7px 8px}
+ #layers .segment button .icon{display:none}
+ #chrome button{width:40px;height:43px}
+ .transport{gap:1px}
+ .transport #autoFull{width:75px}
+ .transport .timing{margin:0 4px}
+}
+@media(max-width:348px){
+ #layers .segment button{padding:6px;font-size:12px}
+ .transport .timing{margin:0 2px}.transport #autoFull{width:68px}
+ .intervalBar{flex-direction:column;align-items:start}
+ .effects{gap:4px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .immersive .mapFrame{--low:10px;--gap:9px}
+ .immersive #dock{bottom:7px;gap:4px}
+ .immersive #dockInfo{display:none}
+ .immersive #heightLabel,.immersive #scale{display:none}
+ .immersive .zoom button{min-height:34px}
+}
+@media(max-height:340px) and (orientation:landscape){.immersive .effects{margin-top:3px}.immersive .zoom button{min-height:32px}.immersive .north{display:none}}
+#layers .segment{width:fit-content}
+#restore:focus{outline:none}
+#lastMap{pointer-events:none;z-index:1}
+.viewer:not(.clean) #lastMap,.viewer:not(.clean) #stage.pending :is(canvas,#anchor){visibility:hidden}
+.viewer:not(.clean) #stage.pending .terrainStatus{top:50%;bottom:auto;transform:translate(-50%,-50%)}
+.viewer.clean #lastMap:not([hidden])~#mapNote{visibility:hidden}
+.viewer.clean #frame #stage.pending .terrainStatus{display:none}
+@media(prefers-reduced-motion:no-preference){#stage.ready:not(.pending) canvas{animation:appear .38s ease-out}#stage.ready:after{transition:opacity .25s ease}}
+@keyframes appear{from{opacity:.38}to{opacity:1}}
+/* Prevent the underlying page from receiving focus in viewport fallback mode. */
+body.presenting :is(.top,.title,.panel,.foot){visibility:hidden}

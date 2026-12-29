@@ -12,6 +12,7 @@
 <body>
 <div class="app" id="setupScreen">
   <header class="topbar"><div class="brand"><div class="logo">↗</div><div><h1>Ride Scout</h1><p>Auto Cruise · Random Street View discovery</p></div></div><div class="pill">● &nbsp; AUTO CRUISE ONLY</div></header>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#a2b8b3;margin:0 0 16px"><a style="color:#83f0b0;text-decoration:none;font-weight:600;padding:8px 0" href="/tools/">← Other tools</a><span data-visit-count></span></div>
   <section class="intro"><div class="eyebrow">Set your own horizon</div><h2>Pick a point. Let the road surprise you.</h2><p>Choose a center on the map, set your cruising radius and how long to explore each spot. Ride Scout will keep finding random outdoor Street View panoramas within that radius.</p></section>
   <div class="setup-grid">
     <section class="panel"><div class="panel-head"><h3>01 / Cruise settings</h3><p>Fine-tune your discovery area.</p></div><div class="fields">
@@ -68,4 +69,4 @@
   $('mapCoords').textContent='Paste your Google Maps API key to load the map.';
 })();
 </script>
-</body></html>
+<script src="/visits.js" data-page="cruise"></script></body></html>

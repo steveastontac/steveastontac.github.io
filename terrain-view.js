@@ -242,7 +242,7 @@ function activatePlace(place,locate=false){
   setPlaces(true);
 }
 function drawDiscoveryMap(x0,y0,W,H){
-  mapHits=[];if(picking||!placesOn||!discoveries.length)return;
+  mapHits=[];if(!placesOn||!discoveries.length)return;
   mc.save();
   for(const p of [...discoveries].reverse().sort((a,b)=>Number(a===activePlace)-Number(b===activePlace))){
     const [sx,sy]=xy(p.lat,p.lon,mapZ),x=sx-x0,y=sy-y0;

@@ -10,7 +10,7 @@ const regions=Array.from($('preset').options).filter(o=>o.value).map(o=>{
   const [lat,lon,w]=o.value.split(',').map(Number);
   return {lat,lon,w,name:o.text.split(' · ')[0],detail:o.text,value:o.value}
 });
-let expanded='',picking=false,restoreMap=false,selectedPlace=null,originPoint=getPref('origin',null);
+let expanded='',selectedPlace=null;
 let widths=getPref('zooms',[]).filter(w=>Number.isInteger(w)&&w>=3&&w<=80);
 const standard=[10,30,75,80];
 const within=p=>p&&p.lat>=6&&p.lat<=37.5&&p.lon>=67&&p.lon<=98;
@@ -41,14 +41,14 @@ function setExpanded(view){
     el.inert=!!view&&view!==f;
     el.classList.toggle('expanded',!!view&&view===f);
   }
-  $('fullMap').textContent=picking?'Cancel':view==='map'?'Exit full screen':'Full screen';
+  $('fullMap').textContent=view==='map'?'Exit full screen':'Full screen';
   $('fullView').textContent=view==='terrain'?'Exit full screen':'Full screen';
   $('fullMap').setAttribute('aria-pressed',String(view==='map'));
   $('fullView').setAttribute('aria-pressed',String(view==='terrain'));
   $('zoomGuide').hidden=true;$('guideBtn').setAttribute('aria-expanded','false');
   requestAnimationFrame(()=>{if(resizeMap)fitRegion();render();if(profileMode&&!expanded)drawProfile()});
 }
-$('fullMap').onclick=()=>picking?finishPick():setExpanded(expanded?'':'map');
+$('fullMap').onclick=()=>setExpanded(expanded?'':'map');
 function exitTerrain(){
   if(expanded!=='terrain')return;
   if(document.fullscreenElement===viewer)document.exitFullscreen().catch(()=>{});
@@ -69,53 +69,13 @@ document.addEventListener('fullscreenchange',()=>{
   if(expanded==='terrain'&&!document.fullscreenElement)exitTerrain();
 });
 document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape'||$('startDialog').open)return;
+  if(e.key!=='Escape')return;
   if(expanded==='terrain'){exitTerrain();return}
   if(!$('regionResults').hidden){$('regionResults').hidden=true;return}
-  if(picking)finishPick();else if(expanded)setExpanded('');
+  if(expanded)setExpanded('');
 });
-function setOrigin(p){
-  if(p&&!within(p)){$('mapHint').textContent='Choose a point in the India region.';return false}
-  originPoint=p?{lat:p.lat,lon:p.lon,name:p.name||coords(p)}:null;
-  putPref('origin',originPoint);showDistance();drawMap();
-  if($('startDialog').open)$('startDialog').close();return true
-}
-function showDistance(){
-  const label=originPoint?.name||'';
-  $('originBtn').textContent=label?'From '+label:'Set starting point';
-  $('originBtn').title=label?'Change starting point · '+label:'Set starting point';
-  $('currentStart').textContent=label?'Current start · '+label:'';
-  $('clearStart').hidden=!originPoint;
-  const d=$('distance');d.hidden=!(region?.target&&originPoint);
-  if(!d.hidden){
-    const km=kmDist(originPoint,region.target);
-    d.textContent=(km<1?Math.round(km*1000)+' m':km.toLocaleString('en-IN',{maximumFractionDigits:1})+' km')+' from '+label+' · straight line to centre';
-  }
-}
-function drawStart(ctx,x0,y0){
-  if(!originPoint)return;
-  const [a,b]=xy(originPoint.lat,originPoint.lon,mapZ);
-  ctx.save();ctx.translate(a-x0,b-y0);ctx.fillStyle='#be5630';ctx.strokeStyle='white';ctx.lineWidth=2;
-  ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='white';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText('S',0,3.5);ctx.restore();
-}
-$('originBtn').onclick=()=>{
-  $('originQuery').value='';$('originResults').hidden=true;
-  $('useCenter').textContent='Use selected centre · '+coords(center);
-  $('startDialog').showModal()
-};
-$('closeStart').onclick=()=>$('startDialog').close();
-$('clearStart').onclick=()=>setOrigin(null);
-$('useCenter').onclick=()=>setOrigin({...center,name:regionName(center,true)});
-$('pickStart').onclick=()=>{
-  $('startDialog').close();restoreMap=expanded==='map';picking=true;panel.classList.add('picking');
-  $('mapHeading').textContent='Tap map to set start';$('mapHint').textContent='Choose a starting point on the map.';setExpanded('map')
-};
-function finishPick(){
-  picking=false;panel.classList.remove('picking');$('mapHeading').textContent='Select a region';
-  $('mapHint').textContent='Drag to pan · tap to select a centre';setExpanded(restoreMap?'map':'')
-}
-function regionName(p,asStart=false){
-  return [selectedPlace,...regions].find(q=>nearPoint(p,q))?.name||(asStart?coords(p):'Selected region')
+function regionName(p){
+  return [selectedPlace,...regions].find(q=>nearPoint(p,q))?.name||'Selected region'
 }
 function chooseRegion(p,fit=true){
   if(!within(p)){$('regionError').textContent='Choose a location in the India region.';return}
@@ -175,7 +135,7 @@ function connectSearch(k){
    for(const p of items){
      const choice=btn(p.detail||p.name||coords(p),()=>{
        ++ticket;out.hidden=true;
-       if(k==='origin')setOrigin(p);else chooseRegion(p)
+       chooseRegion(p)
      });out.append(choice)
    }
    if(msg){const line=document.createElement('p');line.textContent=msg;out.append(line)}
@@ -188,7 +148,7 @@ function connectSearch(k){
    if(match){
      const pt={lat:+match[1],lon:+match[2]};
      if(!within(pt))return display([],'Enter coordinates in the India region.');
-     out.hidden=true;return k==='origin'?setOrigin(pt):chooseRegion(pt)
+     out.hidden=true;return chooseRegion(pt)
    }
    if(q.length<2)return display([],'Enter at least two letters.');
    const local=localPlaces.filter(p=>[p.name,aliases[p.name],p.aliases].some(s=>s?.toLowerCase().split(' ').includes(key)));
@@ -208,4 +168,4 @@ function connectSearch(k){
    }catch{if(id===ticket)display([],'Place search unavailable. Enter latitude, longitude or choose a saved region.')}
  };
 }
-connectSearch('region');connectSearch('origin');drawPresets();showDistance();
+connectSearch('region');drawPresets();

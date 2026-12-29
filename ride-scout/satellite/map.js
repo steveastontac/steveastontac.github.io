@@ -5,8 +5,14 @@ const ScoutMap=(()=>{
   'use strict';
   const {world,geo,wrap,clamp,delta,D,R}=ScoutGeo;
   const c=$('map'),ctx=c.getContext('2d'),cache=new Map(),roadTiles=new Map(),fingers=new Map();
-  const note=$('mapNote');
-  let W=0,H=0,z=15,focus=world({lat:12.97,lon:77.59}),spot=null,area=null,sat=true,overlay=true;
+  const note=$('mapNote'),previous=document.createElement('canvas');
+  previous.id='lastMap';previous.hidden=true;previous.setAttribute('aria-hidden','true');c.after(previous);
+  let fetching=false;
+  function finishTransition(){
+    if(previous.hidden)return;
+    previous.hidden=true;previous.width=previous.height=1;
+  }
+  let W=0,H=0,z=15,focus=world({lat:12.97,lon:77.59}),spot=null,area=null,sat=true,overlay=true,relief=false;
   let waiting=true,version='2024',baseFailure=false,onPick=()=>{},interrupt=()=>{},raf=0,timer,gesture,grab,jobs=0;
   const scale=()=>256*(2**z);
   function pos(w){return {x:W/2+delta(w.x-focus.x)*scale(),y:H/2+(w.y-focus.y)*scale()}}
@@ -94,6 +100,7 @@ const ScoutMap=(()=>{
   }
   function draw(){
     raf=0;
+    if(relief){finishTransition();return}
     const d=Math.min(window.devicePixelRatio||1,2);
     W=c.clientWidth;H=c.clientHeight;if(!W||!H)return;
     if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
@@ -101,7 +108,7 @@ const ScoutMap=(()=>{
     $('scale').hidden=!spot&&!area;
     if(!spot&&!area){
       note.textContent=waiting?'Finding a spot…':'Choose Anywhere or change your search area';
-      note.hidden=false;return;
+      note.hidden=false;fetching=false;finishTransition();return;
     }
     const tiles=viewport(clamp(Math.round(z),3,sat?14:18));
     let failed=0,ready=0,missing=0;
@@ -118,6 +125,8 @@ const ScoutMap=(()=>{
     if(sat&&failed&&version==='2024'&&(!missing||(!ready&&failed>=3))){
       version='2016';updateCredit();paint();return;
     }
+    fetching=missing>0;
+    if(!fetching||area||!$('viewer').classList.contains('clean'))finishTransition();
     baseFailure=failed>0;
     const roadMessage=roadPaint();
     const away=area?pin(area,'#dcffa6'):spot?pin(spot,'#e3ff9a'):false;
@@ -131,9 +140,18 @@ const ScoutMap=(()=>{
     note.hidden=!msg;
   }
   function updateCredit(){
-    $('satCredit').hidden=!sat;$('overlay').hidden=!sat||!!area;
-    $('sat').setAttribute('aria-pressed',sat);$('street').setAttribute('aria-pressed',!sat);
+    c.hidden=relief;$('terrainCredit').hidden=!relief;
+    $('orbitMode').setAttribute('aria-pressed',String(relief));
+    $('spin').hidden=$('texture').hidden=!relief;
+    $('roadText').textContent=relief?'Road':'Roads';
+    $('satCredit').hidden=!sat;$('overlay').hidden=!!area||!sat||(relief&&!spot?.road);
+    if(relief){
+      $('scale').hidden=true;note.hidden=true;
+      ScoutTerrain.enter(spot,overlay,interrupt);
+    }else ScoutTerrain.leave();
+    $('sat').setAttribute('aria-pressed',sat&&!relief);$('street').setAttribute('aria-pressed',!sat);
     $('overlay').setAttribute('aria-pressed',overlay);
+    if(relief)return;
     $('vintage').textContent=version==='2024'?'2024':'2016 & 2017';
     $('license').textContent=version==='2024'?'CC BY-NC-SA 4.0':'CC BY 4.0';
     $('license').href='https://creativecommons.org/licenses/'+(version==='2024'?'by-nc-sa':'by')+'/4.0/';
@@ -183,16 +201,17 @@ const ScoutMap=(()=>{
     else return;
     e.preventDefault();interrupt();
   };
-  $('plus').onclick=()=>{interrupt();zoomTo(Math.floor(z)+1)};
-  $('minus').onclick=()=>{interrupt();zoomTo(Math.ceil(z)-1)};
-  $('center').onclick=()=>{interrupt();recenter()};
-  function layer(on){
-    interrupt();sat=on;
+  $('plus').onclick=()=>{interrupt();if(relief)ScoutTerrain.scaleBy(1.3);else zoomTo(Math.floor(z)+1)};
+  $('minus').onclick=()=>{interrupt();if(relief)ScoutTerrain.scaleBy(1/1.3);else zoomTo(Math.ceil(z)-1)};
+  $('center').onclick=()=>{interrupt();if(relief)ScoutTerrain.reset();else recenter()};
+  function layer(on,three=false){
+    if(!on)interrupt();sat=on;relief=three;
     if(baseFailure)for(const [key,r] of cache)if(r.state==='error')cache.delete(key);
     updateCredit();paint();
   }
+  $('orbitMode').onclick=()=>{if(!area)layer(true,true)};
   $('sat').onclick=()=>layer(true);$('street').onclick=()=>layer(false);
-  $('overlay').onclick=()=>{overlay=!overlay;updateCredit();paint()};
+  $('overlay').onclick=()=>{overlay=!overlay;$('overlay').setAttribute('aria-pressed',overlay);if(relief)ScoutTerrain.showRoad(overlay);else paint()};
   function recenter(){
     if(area){
       focus=world(area);
@@ -201,16 +220,22 @@ const ScoutMap=(()=>{
     }else if(spot)focus=world(spot);
     paint();
   }
-  const state=()=>({focus,z,sat,overlay});
-  function restore(o){({focus,z,sat,overlay}=o);area=null;$('frame').classList.remove('pick');updateCredit();paint()}
+  const state=()=>({focus,z,sat,overlay,relief});
+  function restore(o){({focus,z,sat,overlay,relief}=o);area=null;$('frame').classList.remove('pick');updateCredit();paint()}
   function preview(p){
-    sat=false;area=p;$('frame').classList.add('pick');updateCredit();recenter();redrawAfterMove();
+    relief=false;sat=false;area=p;$('frame').classList.add('pick');updateCredit();recenter();redrawAfterMove();
   }
   function waitForSpot(p,busy=true){
     waiting=busy;spot=null;area=null;focus=world(p);
     $('frame').classList.remove('pick');updateCredit();paint();
+    if(relief&&!busy)$('terrainNote').textContent='Choose Anywhere or change your search area.';
   }
   function show(p){
+    if(spot&&!relief&&sat&&!area&&$('viewer').classList.contains('clean')){
+      previous.width=c.width;previous.height=c.height;
+      previous.getContext('2d').drawImage(c,0,0);previous.hidden=false;
+    }
+    fetching=!relief;
     spot=p;area=null;focus=world(p);
     $('frame').classList.remove('pick');z=clamp(z,14,17);
     updateCredit();paint();
@@ -219,5 +244,5 @@ const ScoutMap=(()=>{
     focus=world(p);onPick=handler;interrupt=stop;updateCredit();
     new ResizeObserver(()=>area?recenter():paint()).observe(c);
   }
-  return {show,init,preview,state,restore,waitForSpot};
+  return {show,init,preview,state,restore,waitForSpot,busy:()=>!relief&&fetching};
 })();

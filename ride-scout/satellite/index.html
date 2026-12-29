@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#142b26">
 <title>Ride Scout Satellite · Terra India</title>
 <meta name="description" content="Discover random roads in your chosen radius. Preview satellite imagery, open Street View and explore a spot in 3D without an API key.">
-<link rel="stylesheet" href="/tools/base.css"><link rel="stylesheet" href="scout.css">
+<link rel="stylesheet" href="/tools/base.css"><link rel="stylesheet" href="scout.css"><link rel="stylesheet" href="immersive.css">
 </head><body>
 <header class="top"><div class="shell">
   <a href="/" class="wordmark"><svg viewBox="0 0 24 24" class="icon mark" aria-hidden="true"><path d="M2.5 20 12 3.5 21.5 20Z"/></svg>Terra India</a>
@@ -16,29 +16,70 @@
 <symbol id="pinIcon" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
 <symbol id="settings" viewBox="0 0 24 24"><path d="M4 6h5m4 0h7M4 18h10m4 0h2M4 12h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
 <symbol id="outside" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L9 15m1-10H4v15h15v-6"/></symbol>
+<symbol id="mountain" viewBox="0 0 24 24"><path d="m2 20 8-15 5 9 3-5 5 11H2Zm5-9 3 2 2-3"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6"/></symbol>
+<symbol id="hide" viewBox="0 0 24 24"><path d="m3 3 18 18M9 5q2-1 5 0 5 1 8 7-1 2-3 4M5 7q-2 2-3 5 6 10 14 6M10 10a3 3 0 0 0 4 4"/></symbol>
+<symbol id="orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="4" ry="9" transform="rotate(40 12 12)"/><path d="M3 10c-5 9 22 9 18 0m-3 6 3-3 1 4"/></symbol>
+<symbol id="layerIcon" viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+<symbol id="previous" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></symbol>
+<symbol id="nextIcon" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="saverIcon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-6-13v6l5-3z"/></symbol>
+<symbol id="streetIcon" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M9 19V9q3-2 6 0v10m-3 0v-4M6 15c-6 2-4 6 6 6s12-4 6-6"/></symbol>
 </defs></svg>
 <main class="shell">
   <div class="title flex"><div><h1>Ride Scout <span>Satellite</span></h1></div>
     <button class="action" id="edit" aria-controls="area" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#settings"/></svg><span id="areaLabel">Bengaluru · 50 km</span></button>
   </div>
   <div class="layout">
-    <section class="viewer" aria-label="Spot preview">
+    <section class="viewer" id="viewer" aria-label="Spot preview">
       <div class="mapFrame" id="frame">
-        <canvas id="map" tabindex="0" aria-label="Interactive map. Drag to pan, pinch or scroll to zoom. Use the arrow keys or plus and minus."></canvas>
-        <div id="layers" class="inline">
-          <div class="segment"><button id="sat" aria-pressed="true">Satellite</button><button id="street" aria-pressed="false">Map</button></div>
-          <button id="overlay" aria-pressed="true" title="Show or hide mapped roads"><i></i>Roads</button>
+        <div id="stage" hidden>
+          <canvas id="land" aria-hidden="true"></canvas>
+          <canvas id="relief" tabindex="0" aria-label="3D terrain. Drag to rotate, pinch to zoom, or use two fingers to pan. Space toggles rotation."></canvas>
+          <span id="anchor" aria-hidden="true"></span>
+          <div id="heightLabel"></div>
+          <div class="terrainStatus"><span id="terrainNote" role="status" hidden></span><button id="retry3d" hidden>Retry</button></div>
         </div>
-        <div class="zoom">
+        <canvas id="map" tabindex="0" aria-label="Interactive map. Drag to pan, pinch or scroll to zoom. Use the arrow keys or plus and minus."></canvas>
+        <div id="layers" class="floatUI">
+          <div class="segment"><button id="sat" aria-pressed="true" title="2D satellite view">Satellite</button><button id="street" aria-pressed="false">Map</button><button id="orbitMode" aria-pressed="false" title="3D terrain" aria-label="3D terrain"><svg class="icon" aria-hidden="true"><use href="#mountain"/></svg>3D</button></div>
+          <div class="effects">
+            <button id="overlay" aria-pressed="true" title="Show or hide mapped roads"><i></i><span id="roadText">Roads</span></button>
+            <button id="texture" hidden aria-pressed="true" title="Show elevation colours"><svg class="icon" aria-hidden="true"><use href="#layerIcon"/></svg><span id="textureLabel">Photo</span></button>
+            <button id="spin" hidden aria-pressed="true" title="Pause rotation"><svg class="icon" aria-hidden="true"><use id="spinIcon" href="#pause"/></svg></button>
+          </div>
+        </div>
+        <div id="chrome" class="floatUI">
+          <button id="hideUI" title="Hide controls · tap the view to restore" aria-label="Hide controls"><svg class="icon" aria-hidden="true"><use href="#hide"/></svg></button>
+          <button id="full" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg class="icon" aria-hidden="true"><use id="fullIcon" href="#expand"/></svg></button>
+        </div>
+        <div id="dock" class="floatUI">
+          <div id="dockInfo"></div>
+          <div class="transport">
+            <button id="lastFull" aria-label="Previous spot" title="Previous spot" disabled><svg class="icon" aria-hidden="true"><use href="#previous"/></svg></button>
+            <button id="autoFull" aria-label="Play auto" title="Play auto" aria-pressed="false"><svg class="icon" aria-hidden="true"><use id="transportIcon" href="#play"/></svg><span id="timeLeft">Auto</span></button>
+            <button id="nextFull" aria-label="Next spot" title="Next spot"><svg class="icon" aria-hidden="true"><use href="#nextIcon"/></svg></button>
+            <label class="timing" title="Seconds per spot"><input id="fullSeconds" aria-label="Seconds per spot" type="number" min="5" max="600" step="1" inputmode="numeric" value="20" required>s</label>
+            <a id="panoFull" aria-label="Open Street View" target="_blank" rel="noopener noreferrer" title="Open Street View"><svg class="icon" aria-hidden="true"><use href="#streetIcon"/></svg></a>
+          </div>
+        </div>
+        <div id="restoreTip" hidden>Tap anywhere to show controls</div>
+        <button id="restore" aria-label="Show controls" hidden></button>
+        <div class="zoom floatUI">
           <button title="Zoom in" aria-label="Zoom in" id="plus">+</button>
           <button title="Zoom out" aria-label="Zoom out" id="minus">−</button>
           <button title="Re-centre" aria-label="Re-centre map" id="center"><svg class="icon" aria-hidden="true"><use href="#target"/></svg></button>
         </div>
-        <span class="north"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21 12 2l8 19-8-5Z" fill="#fafdee"/></svg>N</span>
+        <span class="north floatUI"><svg id="northArrow" class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21 12 2l8 19-8-5Z" fill="#fafdee"/></svg>N</span>
         <span id="scale" hidden></span>
         <div id="mapNote" role="status" hidden></div>
       </div>
       <div class="credits">
+        <span id="terrainCredit" hidden>Terrain · <a target="_blank" rel="noopener" href="https://registry.opendata.aws/terrain-tiles/">Mapzen / AWS</a></span>
         <span id="satCredit"><a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data <span id="vintage">2024</span>) · <a id="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></span>
         <span id="dataCredit"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span>
       </div>
@@ -53,7 +94,11 @@
         <button class="plain" id="copy" title="Copy coordinates" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V4h12v1"/></svg><span id="coords">Coordinates</span></button>
         <div class="pair primaryRow">
           <button class="action primary" id="next"><svg class="icon" aria-hidden="true"><use href="#shuffle"/></svg><span id="nextLabel">Next spot</span></button>
-          <button class="action" id="auto" aria-pressed="false" title="Automatically show a new satellite spot every 20 seconds"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path id="autoIcon" d="M6 4 20 12 6 20Z"/></svg><span id="autoLabel">Auto</span></button>
+          <button class="action" id="auto" aria-pressed="false" title="Automatically show a new spot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path id="autoIcon" d="M6 4 20 12 6 20Z"/></svg><span id="autoLabel">Auto</span></button>
+        </div>
+        <div class="intervalBar">
+          <label class="timing" for="seconds"><svg class="icon" aria-hidden="true"><use href="#clock"/></svg><input id="seconds" aria-label="Seconds per spot" title="5 to 600 seconds" required type="number" value="20" min="5" max="600" step="1" inputmode="numeric"> s per spot</label>
+          <button id="saver" class="plain" title="Start a full-screen slideshow. Tap to show controls."><svg class="icon" aria-hidden="true"><use href="#saverIcon"/></svg>Screensaver</button>
         </div>
         <p id="notice" role="status" hidden></p>
         <div class="destinations" id="links" hidden>
@@ -84,7 +129,10 @@
       </section>
     </aside>
   </div>
+  <p class="foot" id="tourHint">In 3D, drag to rotate, pinch to zoom or pan with two fingers. Screensaver loads new map data at each stop until you pause it. Tap anywhere to bring back controls.</p>
   <p class="foot">Satellite imagery shows the landscape at about 10 m per pixel. For a closer look, use Google satellite. Street View opens the closest available panorama and may miss the exact pin.</p>
+  <p class="foot" data-visit-count></p>
 </main>
-<script src="geo.js"></script><script src="roads.js"></script><script src="map.js"></script><script src="scout.js"></script>
-</body></html>
+<script src="geo.js"></script><script src="roads.js"></script><script src="/terrain-engine.js"></script><script src="/terrain-data.js"></script><script src="/terrain-cpu.js"></script>
+<script src="map.js?v=2"></script><script src="terrain.js"></script><script src="player.js"></script><script src="scout.js?v=2"></script>
+<script src="/visits.js" data-page="satellite"></script></body></html>

@@ -4,10 +4,9 @@
 body,aside,main{background:var(--base);color:var(--text)}
 header{gap:10px}header nav,.viewButtons{display:flex;align-items:center;gap:8px;min-width:0}
 header nav button{background:#213f36;color:#f3f7ed;border:1px solid #557367;padding:10px 14px;font-weight:600;border-radius:9px;white-space:nowrap;font-size:14px}
-#originBtn{max-width:38vw;overflow:hidden;text-overflow:ellipsis}
 header button:hover{background:#345948}
 .viewButtons{flex-wrap:wrap;justify-content:end;flex-shrink:0}
-.expand,.outline,.field,.pill,.tools button,.layer-toggle,.pointbox,.place,.stat,.profile,dialog,#zoomBar button,.results{background:var(--paper);border:1px solid var(--line);color:var(--ink)}
+.expand,.outline,.field,.pill,.tools button,.layer-toggle,.pointbox,.place,.stat,.profile,#zoomBar button,.results{background:var(--paper);border:1px solid var(--line);color:var(--ink)}
 .expand,.outline,.pill,.tools button,.layer-toggle,#zoomBar button{font-size:14px;line-height:1.2;font-weight:600}
 .expand{padding:9px 11px;border-radius:7px;white-space:nowrap}
 .expand:before{display:inline-block;content:'';width:12px;height:12px;margin-right:7px;vertical-align:-1px;background:linear-gradient(currentColor,currentColor) top left,linear-gradient(currentColor,currentColor) top right,linear-gradient(currentColor,currentColor) bottom left,linear-gradient(currentColor,currentColor) bottom right;background-size:5px 1.6px;background-repeat:no-repeat;border-inline:1.6px solid;mask:linear-gradient(black 37%,transparent 37% 63%,black 63%)}
@@ -23,16 +22,11 @@ header button:hover{background:#345948}
 .mapbox{margin-top:12px}
 .night #map{filter:invert(.92) hue-rotate(172deg) brightness(.89) saturate(.75)}
 .night .mapbox{background:#14271f}
-.mapTitle{margin:0 0 14px}.mapTitle h2,dialog h2{margin:0}
+.mapTitle{margin:0 0 14px}.mapTitle h2{margin:0}
 .mapTitle h2{font-size:19px}
 .search{position:relative;display:flex;gap:5px}.search input{min-width:0;padding:10px;font-size:15px}
 .results{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:8;border-radius:9px;max-height: min(32dvh,300px);overflow:auto;box-shadow:var(--shadow)}
 .results button,.results p,#tiers button{display:block;text-align:left;width:100%;padding:12px;font-size:14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink)}
-dialog{width:min(420px,94vw);border-radius:16px;box-shadow:var(--shadow);padding:22px}
-dialog::backdrop{background:#0b1712a6}
-dialog .desc,dialog form{margin-top:14px}dialog>button{width:100%;margin-top:10px}
-dialog .results{position:relative;flex-basis:100%;box-shadow:none}dialog form{flex-wrap:wrap}dialog input.field{flex:1}
-#distance{font-size:14px;color:var(--accent);font-weight:650;margin-top:6px;overflow-wrap:anywhere}
 #zoomBar{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;max-height:80px;overflow:auto}
 #zoomBar button{flex:1 0 auto;border-radius:7px;padding:8px 5px;font-size:13px}
 .presetMenu button,#customList button{padding:9px 1px;color:var(--accent);background:none;border:none;font-weight:650;font-size:14px}
@@ -59,9 +53,6 @@ body[data-focus=map],body[data-focus=terrain]{overflow:hidden}
 .expanded #generate,.expanded .quick label{margin-top:0}
 .expanded #regionError{padding:0}
 .expanded .mapTitle{margin:0}
-.expanded.picking .section{display:flex;flex-direction:column}
-.expanded.picking .section>*:not(.mapbox,.mapTitle,.mapSettings),.picking .mapSettings>*:not(.map-hint){display:none}
-.expanded.picking .mapbox{flex:1}
 @media(min-width:1101px) and (max-width:1280px){.layout{grid-template-columns:280px minmax(0,1fr) 265px}}
 @media(max-width:750px){
  header{padding:0 10px;height:62px;gap:6px}.logo{display:none}.brand strong{font-size:17px}.brand span{display:none}header nav{gap:5px}header nav button{padding:9px 7px;font-size:12px}
@@ -83,10 +74,10 @@ body[data-focus=map],body[data-focus=terrain]{overflow:hidden}
 .mapSettings{overflow-x:hidden}
 .expanded .mapSettings{overflow-x:hidden}
 .expanded .section .mapTitle{gap:4px}
-@media(max-width:750px){.mapSettings{overflow:visible}.expanded.picking .mapTitle h2{font-size:16px}}
+@media(max-width:750px){.mapSettings{overflow:visible}}
 @media(max-height:510px) and (orientation:landscape){
-.selectpanel.expanded:not(.picking) .section{display:grid;grid-template-columns:1fr 235px;grid-template-rows:auto auto 1fr auto auto;gap:6px}
-.selectpanel.expanded .quick,.expanded .map-hint{display:none}.expanded:not(.picking) .mapSettings{overflow:auto}
+.selectpanel.expanded .section{display:grid;grid-template-columns:1fr 235px;grid-template-rows:auto auto 1fr auto auto;gap:6px}
+.selectpanel.expanded .quick,.expanded .map-hint{display:none}.expanded .mapSettings{overflow:auto}
 }
 
 #fullView:disabled{cursor:wait;opacity:.55}

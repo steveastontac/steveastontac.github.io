@@ -9,11 +9,43 @@
   ].map(([name,lat,lon])=>({name,lat,lon}));
   let origin={...presets[0],radius:50},draft,previousView,spot=null,spots=[],index=-1;
   let roads=true,ticket=0,loading=false,auto=null,areaRequest=0;
-  const message=t=>{$('notice').textContent=t;$('notice').hidden=!t};
+  let duration=20,seconds=20;
+  const valid=n=>Number.isInteger(n)&&n>=5&&n<=600;
+  try{const n=Number(localStorage.getItem('scout.interval'));if(valid(n))duration=n}catch{}
+  const intervals=[$('seconds'),$('fullSeconds')];
+  function countdown(){
+    const on=auto!==null;
+    $('autoLabel').textContent=$('timeLeft').textContent=on?seconds+'s':'Auto';
+    $('auto').title=on?'Pause auto':'Show a new spot every '+duration+' seconds';
+    if(on)$('auto').setAttribute('aria-label','Pause auto');
+    else $('auto').removeAttribute('aria-label');
+    $('autoFull').title=on?'Pause auto':'Play auto';
+    $('autoFull').setAttribute('aria-label',$('autoFull').title);
+    for(const id of ['auto','autoFull'])$(id).setAttribute('aria-pressed',String(on));
+    $('autoIcon').setAttribute('d',on?'M8 5v14M16 5v14':'M6 4 20 12 6 20Z');
+    $('transportIcon').setAttribute('href',on?'#pause':'#play');
+  }
+  for(const input of intervals){
+    input.value=duration;
+    input.oninput=()=>{
+      const n=Number(input.value);
+      if(!valid(n))return;
+      duration=seconds=n;
+      for(const field of intervals)if(field!==input)field.value=n;
+      try{localStorage.setItem('scout.interval',String(n))}catch{}
+      countdown();
+    };
+    input.onchange=()=>{
+      input.value=input.value?Math.max(5,Math.min(600,Math.round(Number(input.value)))):duration;
+      input.oninput();
+    };
+    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
+  }
+  const sync=()=>ScoutPlayer.sync(spot,loading,$('notice').textContent);
+  const message=t=>{$('notice').textContent=t;$('notice').hidden=!t;sync()};
   function stop(){
     clearInterval(auto);auto=null;
-    $('auto').removeAttribute('aria-label');$('autoLabel').textContent='Auto';$('auto').setAttribute('aria-pressed','false');
-    $('autoIcon').setAttribute('d','M6 4 20 12 6 20Z');
+    countdown();$('auto').disabled=!spot||loading;sync();
   }
   function status(){
     $('next').disabled=loading;
@@ -28,13 +60,14 @@
       $('relative').textContent='Within '+origin.radius+' km of '+origin.name;
       $('coords').textContent='Coordinates';
     }
+    sync();
   }
   function label(){
     $('areaLabel').textContent=origin.name+' · '+origin.radius+' km';
     $('edit').title='Change search area · '+$('areaLabel').textContent;
   }
   function display(p){
-    spot=p;ScoutMap.show(p);
+    spot=p;seconds=duration;countdown();ScoutMap.show(p);
     $('spotTitle').textContent=p.road?.label||'Random point';
     const d=distance(origin,p);
     $('relative').textContent=(d<1?Math.round(d*1000)+' m':d.toFixed(1)+' km')+' '+heading(origin,p)+' of '+origin.name;
@@ -68,7 +101,13 @@
     if(ticket!==id)return;
     loading=false;
     if(!pick){
-      stop();status();
+      status();
+      if(auto&&spot){
+        seconds=duration;countdown();
+        message(responded?'No new road found. Trying again next stop.':'Road data unavailable. Retrying next stop.');
+        return;
+      }
+      stop();
       if(!spot&&!responded){
         moveToMode(false);
         message('Road data unavailable. Showing a random point. Select On roads to retry.');
@@ -94,23 +133,20 @@
   }
   $('onRoad').onclick=()=>moveToMode(true);
   $('any').onclick=()=>moveToMode(false);
-  $('auto').onclick=()=>{
-    if(auto){stop();return}
+  function start(){
+    if(auto||!spot)return;
     if(!ScoutMap.state().sat)$('sat').click();
-    $('auto').setAttribute('aria-label','Pause auto');
-    let seconds=20,remaining=12;
-    $('auto').setAttribute('aria-pressed','true');$('autoLabel').textContent='20s';
-    $('autoIcon').setAttribute('d','M8 5v14M16 5v14');
+    seconds=duration;
     auto=setInterval(()=>{
-      if(loading||document.hidden)return;
-      if(--seconds<=0){
-        seconds=20;pick();
-        if(--remaining===0){stop();message('Auto paused after 12 stops. Tap Auto to resume.');return}
-      }
-      if(auto)$('autoLabel').textContent=seconds+'s';
+      if(loading||document.hidden||ScoutTerrain.busy()||ScoutMap.busy()||intervals.includes(document.activeElement))return;
+      if(--seconds<=0){seconds=duration;pick()}
+      countdown();
     },1000);
-  };
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+    countdown();status();
+  }
+  $('auto').onclick=()=>auto?stop():start();
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!ScoutPlayer.hidden())stop()});
+  window.addEventListener('pagehide',stop);
   $('links').addEventListener('click',stop);
   $('copy').onclick=async()=>{
     stop();if(!spot)return;
@@ -199,5 +235,6 @@
       $('areaStatus').textContent=$('hits').hidden?'No matches. Try a region or coordinates.':'';
     }catch{if(id===areaRequest)$('areaStatus').textContent='Search unavailable. Use coordinates, a preset or the map.'}
   };
+  ScoutPlayer.init(start,stop);countdown();
   ScoutMap.init(origin,showArea,stop);label();pick();
 })();
